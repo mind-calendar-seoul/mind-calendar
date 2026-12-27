@@ -226,7 +226,7 @@ const V = {
     body: o => `<div class="timeline"><label for="etime">기록 시간</label><select id="etime" data-bind="time">${Array.from({ length: 24 }, (_, h) => pad(h) + ':00').map(t => `<option value="${t}" ${t === o.time ? 'selected' : ''}>${hourText(t)}</option>`).join('')}</select></div>
       <label class="lab" for="etext">어떤 상황이었고, 무엇을 했나요?</label><textarea id="etext" data-bind="text" rows="4" maxlength="5000" placeholder="예: 친구와 산책하면서 이야기를 나눴다">${esc(o.text)}</textarea>
       <p class="lab">어떤 감정이었나요? <small>여러 개 고를 수 있어요</small></p>${o.emos.length ? `<div class="chips picked">${o.emos.map(emo).filter(Boolean).map(e => `<button class="echip" style="--c:${safeColor(e.color)}" data-act="emoPick" data-id="${e.id}" aria-label="${esc(e.name)} 빼기">${emoFace(e, 22)}${esc(e.name)}${icon('x')}</button>`).join('')}</div>` : ''}
-      <div class="board">${['red', 'yellow', 'gray', 'blue', 'green'].map(z => `<section class="zone ${z}" style="background:${ZONES[z].bg}"><h4 style="color:${ZONES[z].ink}">${ZONES[z].name}</h4><div>${emotions(z).map(e => `<button data-act="emoPick" data-id="${e.id}" aria-pressed="${o.emos.includes(e.id)}">${emoFace(e)}<span>${esc(e.name)}</span></button>`).join('')}</div></section>`).join('')}</div>`,
+      ${emoBoard(o)}`,
     foot: o => `${o.id ? '<button class="btn del" data-act="entryDel">삭제</button>' : ''}<button class="btn" data-act="entrySave">저장</button>`,
   },
   emotions: {
@@ -285,6 +285,23 @@ const goalPicker = o => `<p class="lab">어떤 목표인가요?</p><div class="c
   <label class="lab" for="pnote">자세한 내용 <small>(선택)</small></label><input id="pnote" data-bind="note" maxlength="200" value="${esc(o.note)}" placeholder="예: 7시에 일어나기">`;
 const dayPicker = o => `<div class="days">${DOW.map((n, i) => `<button class="dayb" aria-pressed="${o.days.includes(i)}" aria-label="${n}요일" data-act="planDay" data-n="${i}">${n}</button>`).join('')}</div>`;
 const countPicker = o => `<div class="days">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="dayb" aria-pressed="${o.n === n}" aria-label="${n}번" data-act="planCount" data-n="${n}">${n}</button>`).join('')}<span>번</span></div>`;
+
+// 감정 고르는 판: 가운데 다이아몬드(무감정)를 네 영역이 감쌉니다.
+// 가운데에 가까운 줄부터 1개, 2개, 3개, 3개…씩 두어 안쪽 모서리를 다이아몬드 자리로 비웁니다.
+function emoBoard(o) {
+  const btn = e => `<button data-act="emoPick" data-id="${e.id}" aria-pressed="${o.emos.includes(e.id)}">${emoFace(e)}<span>${esc(e.name)}</span></button>`;
+  const name = z => `<h4 style="color:${ZONES[z].ink}">${ZONES[z].name}</h4>`;
+  const zone = z => {
+    const list = emotions(z).map(btn), top = z === 'red' || z === 'yellow', caps = [];
+    for (let room = 0; room < list.length; room += caps.at(-1)) caps.push(Math.min(caps.length + 1, 3));
+    if (top) caps.reverse();
+    const rows = caps.map(n => `<div>${list.splice(0, n).join('')}</div>`).join('');
+    return `<section class="zone ${z}" style="background:${ZONES[z].bg}">${top ? name(z) + rows : rows + name(z)}</section>`;
+  };
+  // 다이아몬드에는 3개까지. 더 추가한 무감정 감정은 판 아래에 둡니다.
+  const gray = emotions('gray').map(btn), more = gray.splice(3);
+  return `<div class="board">${zone('red')}${zone('yellow')}<section class="gem"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="edge" d="M50 3L97 50 50 97 3 50Z"/><path style="fill:${ZONES.gray.bg};stroke:${ZONES.gray.bg}" d="M50 3L97 50 50 97 3 50Z"/></svg><div class="zone n${gray.length}">${name('gray')}<div>${gray.join('')}</div></div></section>${zone('blue')}${zone('green')}</div>${more.length ? `<div class="zone more"><div>${more.join('')}</div></div>` : ''}`;
+}
 
 let guard = false; // 휴대폰의 뒤로 가기 버튼으로 창을 닫기 위한 표시
 function open(type, props = {}) {
