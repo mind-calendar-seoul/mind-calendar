@@ -530,10 +530,15 @@ async function checkUpdate() {
   if (!location.protocol.startsWith('http') || !navigator.onLine) return;
   try {
     const v = (await (await fetch('js/version.js', { cache: 'no-store' })).text()).match(/MC_VERSION = '([\w.-]+)'/)?.[1];
-    if (!v || v === MC_VERSION || sessionStorage.getItem('mc_reload') === v) return;
+    const [tried, at] = (sessionStorage.getItem('mc_reload') || '').split('|');
+    if (!v || v === MC_VERSION || (tried === v && Date.now() - at < 5 * 60000)) return;   // 실패했으면 5분 뒤에 다시
     // 쓰는 중이면 건드리지 않고 다음 확인 때 바꿉니다.
     if (OV.length || document.activeElement?.matches('input,textarea,select')) return;
-    sessionStorage.setItem('mc_reload', v);
+    // 브라우저가 보관해 둔 예전 파일로 열리지 않도록, 화면에 쓰는 파일을 모두 새로 받은 뒤 다시 엽니다.
+    const files = ['./', ...[...document.querySelectorAll('script[src],link[rel=stylesheet],link[rel=manifest]')].map(x => x.src || x.href)];
+    const got = await Promise.all(files.map(f => fetch(f, { cache: 'reload' })));
+    if (got.some(x => !x.ok) || OV.length || document.activeElement?.matches('input,textarea,select')) return;
+    sessionStorage.setItem('mc_reload', v + '|' + Date.now());
     location.reload();
   } catch { /* 다음에 다시 확인 */ }
 }
