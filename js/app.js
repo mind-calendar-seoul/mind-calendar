@@ -191,10 +191,10 @@ const V = {
   plan: {
     title: o => o.id ? '목표 수정' : '목표 추가',
     body: o => `${goalPicker(o)}
-      <p class="lab">언제 할까요?</p><div class="chips">${[['all', '일주일 내내'], ['days', '특정 요일만'], ['count', '요일 상관없이 몇 번']].map(([k, n]) => `<button class="pick" aria-pressed="${o.mode === k}" data-act="planMode" data-v="${k}">${n}</button>`).join('')}</div>
+      <p class="lab">언제 할까요?</p><div class="chips">${[['one', o.date === today() ? '오늘' : labelDate(o.date)], ['days', '특정 요일만'], ['count', '요일 상관없이 몇 번'], ['all', '이 주 내내']].map(([k, n]) => `<button class="pick" aria-pressed="${o.mode === k}" data-act="planMode" data-v="${k}">${n}</button>`).join('')}</div>
       ${o.mode === 'days' ? dayPicker(o) : o.mode === 'count' ? countPicker(o) : ''}
-      <p class="lab">반복할까요?</p><div class="chips">${[['', '이 주만'], ['1', '매주 계속']].map(([k, n]) => `<button class="pick" aria-pressed="${!!o.repeat === !!k}" data-act="planRepeat" data-v="${k}">${n}</button>`).join('')}<button class="pick new" data-act="planToRule">매월·격주 등 다른 반복</button></div>
-      <p class="hint">${o.repeat ? '다음 주에도, 다음 달에도 같은 규칙으로 계속 나와요. 더보기의 목표 반복 관리에서 바꾸거나 멈출 수 있어요.' : `${labelWeek(o.week)} 주에만 나와요.`}</p>`,
+      <p class="lab">반복할까요?</p><div class="chips">${[['', '반복 안 함'], ['1', '매주 계속']].map(([k, n]) => `<button class="pick" aria-pressed="${!!o.repeat === !!k}" data-act="planRepeat" data-v="${k}">${n}</button>`).join('')}<button class="pick new" data-act="planToRule">매월·격주 등 다른 반복</button></div>
+      <p class="hint">${o.repeat ? `${o.mode === 'one' ? `매주 ${DOW[dow(o.date)]}요일마다` : '다음 주에도, 다음 달에도 같은 규칙으로'} 계속 나와요. 더보기의 목표 반복 관리에서 바꾸거나 멈출 수 있어요.` : o.mode === 'one' ? `${labelDate(o.date)}에만 나와요.` : `${labelWeek(o.week)} 주에만 나와요.`}</p>`,
     foot: o => `${o.id ? '<button class="btn del" data-act="planDel">삭제</button>' : ''}<button class="btn" data-act="planSave">저장</button>`,
   },
   rule: {
@@ -267,7 +267,7 @@ const V = {
     body: () => [
       ['하루 기록하기', '달력에서 날짜를 누르고 <b>기록 추가</b>를 누르세요. 시간은 자동으로 적히고, 상황과 감정을 남길 수 있어요. 감정은 여러 개 골라도 돼요. 적은 기록을 누르면 고칠 수 있고, 옆의 휴지통을 누르면 지울 수 있어요.'],
       ['감정 고르기', '네 가지 색으로 나뉜 감정이 한 화면에 모두 보여요. 느낀 감정을 여러 개 눌러도 되고, 아무 느낌이 없을 때는 가운데 회색 얼굴을 누르세요.'],
-      ['목표 정하기', '날짜를 열고 <b>목표 추가</b>를 누르세요. 일주일 내내 할지, 특정 요일에만 할지, 요일 상관없이 몇 번 할지 고를 수 있어요. 그 주에만 할 수도 있고 매주 계속할 수도 있어요. 목표 옆의 연필을 누르면 바꾸거나 지울 수 있어요.'],
+      ['목표 정하기', '날짜를 열고 <b>목표 추가</b>를 누르세요. 처음에는 그날만으로 되어 있고, 특정 요일, 요일 상관없이 몇 번, 이 주 내내로 바꿀 수 있어요. 매주 계속하게 할 수도 있어요. 목표 옆의 연필을 누르면 바꾸거나 지울 수 있어요.'],
       ['목표 반복하기', '<b>더보기 → 목표 반복 관리</b>에서 매월 정한 날짜, 말일, 주중, 주말, 2주·4주마다, 몇 달마다처럼 되풀이할 목표를 정해 두세요. 규칙을 바꾸거나 멈춰도 지난 기록은 남아요.'],
       ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 얼굴은 마지막에 느낀 감정이에요. 둘이 같으면 하나만 보여요. 칸의 색은 마지막 감정의 색이고, 두 감정이 다르면 두 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
       ['기상·취침 시간', '날짜를 열고 숫자만 적으면 돼요. 통계에서 평균 시간과 그래프를 볼 수 있어요. 필요 없으면 <b>더보기 → 기능</b>에서 숨기세요.'],
@@ -419,11 +419,11 @@ const A = {
   open(b) { open(b.dataset.v); },
 
   week(b) { const d = b.dataset.date; open('week', { week: weekStart(d), date: d }); },
-  planNew(b) { const d = b.dataset.date; open('plan', { week: weekStart(d), date: d, goal: null, note: '', mode: 'all', days: [dow(d)], n: 3, repeat: false }); },
+  planNew(b) { const d = b.dataset.date; open('plan', { week: weekStart(d), date: d, goal: null, note: '', mode: 'one', days: [dow(d)], n: 3, repeat: false }); },
   planEdit(b) {
     const p = planById(b.dataset.id), d = b.dataset.date;
     if (p?.rep) open('rule', { id: p.id, goal: p.goal, note: p.note, c: p.c, ...p.rep, days: p.rep.days.length ? p.rep.days : [dow(p.rep.start)], dates: p.rep.dates.length ? p.rep.dates : [+p.rep.start.slice(8)], n: p.rep.n || 3 });
-    else if (p) open('plan', { ...p, date: d || p.week, mode: p.n ? 'count' : p.days.length === 7 ? 'all' : 'days', days: p.days.length ? p.days : [dow(d || p.week)], n: p.n || 3, repeat: false });
+    else if (p) open('plan', { ...p, date: d || p.week, mode: p.n ? 'count' : p.days.length === 7 ? 'all' : p.days.length === 1 && p.days[0] === dow(d || p.week) ? 'one' : 'days', days: p.days.length ? p.days : [dow(d || p.week)], n: p.n || 3, repeat: false });
   },
   async planCopy(b) { const w = b.dataset.week; await Store.save(plansOf(addDays(w, -7)).filter(p => !p.rep).map((p, i) => ({ id: uid('pl'), kind: 'plan', data: { week: w, goal: p.goal, note: p.note, n: p.n || 0, days: p.days, c: Date.now() + i } }))); refresh(); },
   planGoal(b) { const o = top_(); o.goal = b.dataset.id; touch(o); },
@@ -432,7 +432,7 @@ const A = {
   planDay(b) { const o = top_(), n = +b.dataset.n; o.days = o.days.includes(n) ? o.days.filter(x => x !== n) : [...o.days, n].sort(); touch(o); },
   planCount(b) { const o = top_(); o.n = +b.dataset.n; touch(o); },
   async planSave() {
-    const o = top_(), days = o.mode === 'all' ? [0, 1, 2, 3, 4, 5, 6] : o.mode === 'days' ? o.days : [], n = o.mode === 'count' ? o.n : 0;
+    const o = top_(), days = o.mode === 'all' ? [0, 1, 2, 3, 4, 5, 6] : o.mode === 'days' ? o.days : o.mode === 'one' ? [dow(o.date)] : [], n = o.mode === 'count' ? o.n : 0;
     if (!o.goal) return toast('목표를 하나 골라 주세요.');
     if (!n && !days.length) return toast('요일을 하나 이상 골라 주세요.');
     if (o.saving) return;
@@ -445,9 +445,9 @@ const A = {
   },
   // 주간 목표를 쓰다가 다른 반복을 고르면, 적은 내용을 그대로 들고 반복 창으로 옮깁니다.
   planToRule() {
-    const o = top_(), f = o.mode === 'count' ? 'count' : o.mode === 'days' ? 'week' : 'daily';
+    const o = top_(), f = o.mode === 'count' ? 'count' : o.mode === 'all' ? 'daily' : 'week';
     close(o);
-    open('rule', { planId: o.id, goal: o.goal, note: o.note, f, days: o.days, dates: [+o.date.slice(8)], n: o.n, start: o.id ? o.week : o.date, touched: true });
+    open('rule', { planId: o.id, goal: o.goal, note: o.note, f, days: o.mode === 'one' ? [dow(o.date)] : o.days, dates: [+o.date.slice(8)], n: o.n, start: o.id ? o.week : o.date, touched: true });
   },
   ruleNew() { const d = today(); open('rule', { goal: null, note: '', f: 'daily', days: [dow(d)], dates: [+d.slice(8)], n: 3, start: d }); },
   ruleFreq(b) { const o = top_(); o.f = b.dataset.v; touch(o); },
