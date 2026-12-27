@@ -177,7 +177,7 @@ const V = {
   },
   emoEdit: {
     title: o => o.id ? '감정 수정' : '감정 추가',
-    body: o => `<div class="preview">${faceSvg(o.face, o.color, 96)}</div><label class="lab" for="ename">이름</label><input id="ename" data-bind="name" maxlength="20" value="${esc(o.name)}" placeholder="예: 설레다">
+    body: o => `<div class="preview">${faceSvg(o.face, o.color, 96)}</div><label class="lab" for="ename">이름</label><input id="ename" data-bind="name" maxlength="20" value="${esc(o.name)}" placeholder="예: 설렘">
       <p class="lab">영역</p><div class="chips">${ZONE_KEYS.map(z => `<button class="pick" data-act="emoZone" data-v="${z}" aria-pressed="${o.zone === z}"><i class="sw" style="background:${ZONES[z].mark}"></i>${ZONES[z].name}</button>`).join('')}</div>
       <p class="lab">색</p><div class="colors">${PALETTE[o.zone].map(c => `<button data-act="emoColor" data-v="${c}" aria-pressed="${o.color === c}" aria-label="색 ${c}" style="background:${c}"></button>`).join('')}<label class="free" title="직접 고르기"><input type="color" data-color value="${safeColor(o.color)}" aria-label="색 직접 고르기"></label></div>
       <p class="lab">모양</p><div class="shapes">${[...CUSTOM_FACES.map(f => f.id), ...Object.keys(FACES)].map(f => `<button data-act="emoFace" data-v="${esc(f)}" aria-pressed="${o.face === f}" aria-label="모양 ${esc(f)}">${faceSvg(f, o.color)}</button>`).join('')}</div>`,

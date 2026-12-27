@@ -66,8 +66,20 @@ const OLD_PALETTE_3 = {
 const NEW_COLOR = {};
 const NOW_COLORS = new Set(Object.values(PALETTE).flat());   // 지금도 쓰는 색은 바꾸지 않습니다.
 for (const old of [OLD_PALETTE, OLD_PALETTE_2, OLD_PALETTE_3]) for (const z of ZONE_KEYS) old[z].forEach((c, i) => { if (!NOW_COLORS.has(c)) NEW_COLOR[c] = PALETTE[z][i]; });
-const freshen = i => i.kind === 'emotion' && NEW_COLOR[i.data.color] ? { ...i, data: { ...i.data, color: NEW_COLOR[i.data.color] } } : i;
+// 저장된 기본 감정의 예전 색과 이름을 새것으로 바꿔 보여 줍니다. 직접 고친 색과 이름은 그대로 둡니다.
+function freshen(i) {
+  if (i.kind !== 'emotion') return i;
+  const [, z, n] = i.id.match(/^emo_([a-z]+)(\d)$/) || [], { color, name } = i.data;
+  return { ...i, data: { ...i.data, color: NEW_COLOR[color] || color, name: name && name === OLD_NAMES[z]?.[n - 1] ? NAMES[z][n - 1] : name } };
+}
 const NAMES = {
+  red: ['분노', '스트레스', '신경질', '두려움', '화남', '미움', '걱정', '짜증', '불안'],
+  yellow: ['들뜸', '신남', '벅참', '용기', '기쁨', '감격', '자부심', '재미', '행복'],
+  blue: ['서운함', '부러움', '지루함', '외로움', '슬픔', '지침', '절망', '우울', '무기력'],
+  green: ['미안함', '만족', '사랑', '차분함', '편안함', '감사', '흐뭇함', '평화', '안도'],
+  gray: ['무덤덤'],
+};
+const OLD_NAMES = {
   red: ['분노하다', '스트레스 받다', '신경질을 내다', '겁나다', '화나다', '밉다', '걱정하다', '짜증 나다', '불안하다'],
   yellow: ['들뜨다', '신나다', '벅차오르다', '용감하다', '기쁘다', '감격스럽다', '자랑스럽다', '재미있다', '행복하다'],
   blue: ['서운하다', '부럽다', '지루하다', '외롭다', '슬프다', '지치다', '절망하다', '우울하다', '기운 빠지다'],
