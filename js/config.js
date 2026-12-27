@@ -4,4 +4,6 @@
 const MC_CONFIG = {
   supabaseUrl: 'https://ctqlzotxvhsnbqmhvekj.supabase.co',
   supabaseKey: 'sb_publishable_cO7ue992hC8xn9Ql9NoS5w_0Og35r_P',
+  // 인증 메일과 비밀번호 찾기 메일을 쓰는지. Supabase의 Confirm email 설정과 맞춥니다.
+  useMail: false,
 };

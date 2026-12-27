@@ -273,13 +273,14 @@ function loginPage() {
   const pw = (l, ac) => `<label class="lab" for="apw">${l}</label><input id="apw" name="pw" type="password" autocomplete="${ac}" required ${ac === 'new-password' ? 'minlength="8" placeholder="8자 이상"' : ''}>`;
   const code = '<label class="lab" for="acode">메일로 받은 인증 번호</label><input id="acode" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="12">';
   const link = (v, t) => `<button type="button" class="txt" data-act="authMode" data-v="${v}">${t}</button>`;
+  const mail = MC_CONFIG.useMail, noMail = m === 'forgot' && !mail;
   return `<div class="login"><img class="logo" src="icons/logo.png" width="489" height="600" alt="Mind Calendar"><p class="lead">오늘의 마음을 색으로 남겨요</p>
     ${Cloud.ready() ? `<form id="auth" class="card"><h3>${title}</h3>
-      ${m === 'in' ? email + pw('비밀번호', 'current-password') : m === 'up' ? email + pw('비밀번호', 'new-password') : m === 'verify' ? `<p><b>${esc(a.email)}</b> 주소로 인증 메일을 보냈어요. 메일이 안 보이면 스팸함도 확인해 주세요.</p>
+      ${m === 'in' ? email + pw('비밀번호', 'current-password') : m === 'up' ? email + pw('비밀번호', 'new-password') + (mail ? '' : '<p class="hint">비밀번호를 잊으면 다시 찾기 어려워요. 꼭 따로 적어 두세요.</p>') : noMail ? '<p>지금은 메일로 비밀번호를 찾을 수 없어요. 앱을 만든 사람에게 알려 주세요.</p><p class="hint">이미 로그인된 기기가 있다면 그 기기에서는 계속 쓸 수 있어요.</p>' : m === 'verify' ? `<p><b>${esc(a.email)}</b> 주소로 인증 메일을 보냈어요. 메일이 안 보이면 스팸함도 확인해 주세요.</p>
         <p class="hint">메일에 <b>링크</b>가 있으면 누른 뒤 여기로 돌아와 아래 버튼을 누르세요.</p><button type="button" class="btn" data-act="linkDone" ${a.busy ? 'disabled' : ''}>메일의 링크를 눌렀어요</button>
         <p class="hint">메일에 <b>번호</b>가 있으면 여기에 입력하세요.</p>${code}` : m === 'forgot' ? email : m === 'newpw' ? pw('새 비밀번호', 'new-password') : `<p><b>${esc(a.email)}</b> 주소로 메일을 보냈어요. 메일에 링크가 있으면 링크를 누르고, 번호가 있으면 아래에 입력하세요.</p>${code}${pw('새 비밀번호', 'new-password')}`}
       <p class="err" role="alert">${esc(a.err)}</p>${a.msg ? `<p class="hint" role="status">${esc(a.msg)}</p>` : ''}
-      <button class="btn" ${a.busy ? 'disabled' : ''}>${a.busy ? '잠시만요…' : { in: '로그인', up: '가입하고 인증 메일 받기', verify: '번호로 인증하기', forgot: '비밀번호 찾기 메일 받기', reset: '비밀번호 바꾸기', newpw: '비밀번호 바꾸기' }[m]}</button>
+      ${noMail ? '' : `<button class="btn" ${a.busy ? 'disabled' : ''}>${a.busy ? '잠시만요…' : { in: '로그인', up: mail ? '가입하고 인증 메일 받기' : '가입하기', verify: '번호로 인증하기', forgot: '비밀번호 찾기 메일 받기', reset: '비밀번호 바꾸기', newpw: '비밀번호 바꾸기' }[m]}</button>`}
       <div class="links">${m === 'in' ? link('up', '가입하기') + link('forgot', '비밀번호 찾기') : m === 'verify' ? '<button type="button" class="txt" data-act="resend">메일 다시 받기</button>' + link('in', '로그인하기') : link('in', '로그인으로 돌아가기')}</div></form>`
     : '<div class="card"><h3>로그인 준비 중</h3><p>아직 로그인 서버를 연결하지 않았어요. 먼저 이 기기에서 써 보고, 나중에 가입하면 기록을 계정으로 옮길 수 있어요.</p></div>'}
     <button class="btn sub" data-act="guest">로그인 없이 이 기기에서 쓰기</button></div>`;
