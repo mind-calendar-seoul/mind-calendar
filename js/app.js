@@ -131,11 +131,11 @@ function statPage() {
       ${s.open === e.id ? statDetail(e, list.filter(x => x.emos.includes(e.id))) : ''}`).join('')}</section>` : ''}
     <section class="card"><h3>목표 달성 횟수</h3>${gs.length ? `<p class="hint">한 칸이 한 번이에요. 달성하면 칸이 칠해져요.${gs.some(g => Math.max(g.total, g.done) > 62) ? ' 횟수가 많으면 막대로 보여요.' : ''}${to > today() ? ' 앞으로 남은 목표도 들어 있어요.' : ''}</p>` + gs.map(goalRow).join('') : '<p class="empty">이 기간에는 확인할 목표가 없어요.</p>'}</section>${sleepHidden() ? '' : `<section class="card"><h3>기상 · 취침 시간</h3>${timeChart('wake', from, to, s.kind)}${timeChart('bed', from, to, s.kind)}</section>`}</div>`;
 }
-// 목표 한 줄: 횟수만큼 칸을 두고 달성한 만큼 칠합니다. 칸이 너무 많은 때(연간 등)는 막대로 보여 줍니다.
+// 목표 한 줄: 막대 길이는 늘 같고, 횟수만큼 똑같이 나눈 칸을 달성한 만큼 칠합니다. 너무 많으면(연간 등) 나누지 않은 막대로 보여 줍니다.
 function goalRow({ goal: g, total, done }) {
   const n = Math.max(total, done);
   return `<div class="grow-row"><div class="gh"><span class="gi">${goalSvg(g.icon)}</span><span class="grow">${esc(g.name)}</span><b>${done}/${total}회</b></div>
-    ${n > 62 ? `<span class="gline"><i style="width:${done / n * 100}%"></i></span>` : `<span class="gcells" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</span>`}</div>`;
+    ${n > 62 ? `<span class="gline"><i style="width:${done / n * 100}%"></i></span>` : `<span class="gcells${n > 31 ? ' many' : ''}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</span>`}</div>`;
 }
 // 시각 그래프. 위로 갈수록 늦은 시각이고, 점선은 평균입니다. 연간은 달마다의 평균을 보여 줍니다.
 function timeChart(k, from, to, kind) {
