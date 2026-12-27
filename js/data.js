@@ -115,13 +115,14 @@ function cleanItem(r) {
       emos: Array.isArray(d.emos) ? [...new Set(d.emos.filter(x => typeof x === 'string'))].slice(0, 50) : [], c: num(d.c),
     };
   } else if (r.kind === 'plan') {
-    if (!deleted && !validDate(d.week)) return null;
-    data = deleted ? {} : {
-      week: d.week, goal: str(d.goal, 120), note: str(d.note, 200), c: num(d.c),
-      days: Array.isArray(d.days) ? [0, 1, 2, 3, 4, 5, 6].filter(x => d.days.includes(x)) : [],
+    // rep가 있으면 반복 목표(rules.js), 없으면 한 주의 목표. n은 요일 없이 '주 몇 번'
+    const rep = cleanRep(d.rep), base = { goal: str(d.goal, 120), note: str(d.note, 200), c: num(d.c) };
+    if (!deleted && !rep && !validDate(d.week)) return null;
+    data = deleted ? {} : rep ? { ...base, from: validDate(d.from) ? d.from : rep.start, to: validDate(d.to) ? d.to : '', rep } : {
+      week: d.week, ...base, n: cleanN(d.n), days: cleanN(d.n) ? [] : pickNums(d.days, 0, 6),
     };
   } else if (r.kind === 'check') {
-    data = { done: !!d.done };
+    data = cleanTime(d.t) ? { done: false, t: d.t } : { done: !!d.done };   // t는 기상·취침 시각
   } else if (r.kind === 'emotion') {
     data = { name: str(d.name, 20) || '이름 없음', zone: Object.hasOwn(ZONES, d.zone) ? d.zone : 'gray', color: safeColor(d.color), face: str(d.face, 60), o: num(d.o) };
   } else if (r.kind === 'goal') {
@@ -141,6 +142,8 @@ const Store = {
     this.db = await openDb('mindcal_' + acct);
     this.acct = acct;
     await this.reload();
+    // 예전 버전이 모르는 내용을 빼고 저장했을 수 있어, 형식이 바뀌면 서버에서 처음부터 한 번 다시 받습니다.
+    if (await this.meta('fmt') !== 2) { await this.setMeta('cursor', null); await this.setMeta('fmt', 2); }
   },
   async reload() {
     const db = this.db;
@@ -178,7 +181,11 @@ const Store = {
   },
   // 서버에서 받은 내용: 더 최근에 고친 쪽이 이깁니다.
   async applyRemote(rows) {
-    const win = rows.map(cleanItem).filter(r => r && r.u > (this.items.get(r.id)?.u || 0)).map(r => ({ ...r, dirty: false }));
+    const win = rows.map(cleanItem).filter(r => {
+      if (!r) return false;
+      const cur = this.items.get(r.id), u = cur?.u || 0;
+      return r.u > u || (u > 0 && r.u === u && !cur.dirty && !r.deleted && JSON.stringify(r.data) !== JSON.stringify(cur.data));
+    }).map(r => ({ ...r, dirty: false }));
     if (!win.length) return 0;
     win.forEach(i => this.items.set(i.id, i));
     this.cache = {};
@@ -222,16 +229,24 @@ function groupBy(kind, key) {
   });
 }
 const entriesOf = date => groupBy('entry', 'date').get(date) || [];
-// 한 주의 목표는 목표 리스트의 순서대로 보여 줍니다.
-const plansOf = date => [...(groupBy('plan', 'week').get(weekStart(date)) || [])].sort((a, b) => (goal(a.goal).o || 0) - (goal(b.goal).o || 0));
-// 그 주에 정한 목표를 한 주 내내 모두 달성했는지
-const weekCleared = date => { const ps = plansOf(date); return ps.length > 0 && ps.every(p => p.days.every(w => isDone(p.id, addDays(p.week, w)))); };
+// 한 주의 목표(그 주에만 정한 것 + 반복 목표)를 목표 리스트의 순서대로 보여 줍니다.
+const plansOf = date => { const w = weekStart(date); return Store.memo('plans_' + w, () => [...(groupBy('plan', 'week').get(w) || []), ...rulesInWeek(w)].sort((a, b) => (goal(a.goal).o || 0) - (goal(b.goal).o || 0))); };
 const checkId = (planId, date) => `ck_${planId}_${date}`;
 const isDone = (planId, date) => !!Store.items.get(checkId(planId, date))?.data.done;
-const todosOf = date => plansOf(date).filter(p => p.days.includes(dow(date))).map(p => ({ ...p, done: isDone(p.id, date) }));
+const timesDone = p => [0, 1, 2, 3, 4, 5, 6].filter(i => isDone(p.id, addDays(p.week, i))).length;
+// 그날 할 일. '주 몇 번' 목표(n)는 그 주의 모든 날에 나옵니다.
+const todosOf = date => plansOf(date).filter(p => p.n || p.days.includes(dow(date))).map(p => ({ ...p, done: isDone(p.id, date) }));
+// 달력에 보일 목표: '주 몇 번' 목표는 실제로 한 날에만. 모두 달성하면 그날 왕관
+const marksOf = date => todosOf(date).filter(t => !t.n || t.done);
+const dayWon = date => { const l = marksOf(date); return l.length > 0 && l.every(t => t.done); };
 
 // 하루의 대표 감정: 가장 많이 고른 감정, 같으면 그중 가장 마지막에 입력한 감정
 const mainEmotion = date => emotionStats(entriesOf(date))[0]?.emo || null;
+// 그날 가장 마지막에 느낀 감정: 기록 시간이 가장 늦은 것, 같은 시간이면 나중에 적은 것
+function lastEmotion(date) {
+  for (const e of [...entriesOf(date)].sort((a, b) => a.time < b.time ? 1 : a.time > b.time ? -1 : b.c - a.c)) for (const id of [...e.emos].reverse()) if (emo(id)) return emo(id);
+  return null;
+}
 function otherYears(date) {
   const md = date.slice(4), years = new Set();
   for (const d of groupBy('entry', 'date').keys()) if (d.slice(4) === md && d !== date) years.add(d);
@@ -256,18 +271,20 @@ function emotionStats(list) {
 }
 const zoneCounts = list => { const z = {}; emotionStats(list).forEach(s => z[s.emo.zone] = (z[s.emo.zone] || 0) + s.n); return z; };
 
-// 목표 달성: 아직 오지 않은 날은 계산에서 뺍니다.
+// 목표 달성: 아직 오지 않은 날은 계산에서 뺍니다. done = 달성한 횟수, ok = 목표 횟수를 넘지 않게 센 것
+// '주 몇 번' 목표는 그 주가 시작한 날이 든 기간에 한 주치를 셉니다. 하루만 볼 때는 한 날에만 셉니다.
 function goalStats(from, to) {
   const m = new Map(), end = to < today() ? to : today();
-  for (const plans of groupBy('plan', 'week').values()) for (const p of plans) for (const w of p.days) {
-    const d = addDays(p.week, w);
-    if (d < from || d > end) continue;
-    const s = m.get(p.goal) || m.set(p.goal, { goal: goal(p.goal), total: 0, done: 0 }).get(p.goal);
-    s.total++; if (isDone(p.id, d)) s.done++;
+  const add = (p, total, done) => {
+    const s = m.get(p.goal) || m.set(p.goal, { goal: goal(p.goal), total: 0, done: 0, ok: 0 }).get(p.goal);
+    s.total += total; s.done += done; s.ok += Math.min(done, total);
+  };
+  if (from <= end) for (let w = weekStart(from); w <= end; w = addDays(w, 7)) for (const p of plansOf(w)) {
+    if (p.n) { if (from === to) { if (isDone(p.id, from)) add(p, 1, 1); } else if (w >= from) add(p, p.n, timesDone(p)); continue; }
+    for (const i of p.days) { const d = addDays(w, i); if (d >= from && d <= end) add(p, 1, isDone(p.id, d) ? 1 : 0); }
   }
   return [...m.values()].sort((a, b) => byOrder({ o: 0, ...a.goal }, { o: 0, ...b.goal }));
 }
-
 /* ---------- 키워드: 조사를 떼고 자주 나온 낱말을 셉니다 (간이 방식) ---------- */
 const STOP = new Set(('그리고 그래서 그런데 하지만 근데 그냥 너무 정말 진짜 아주 매우 조금 많이 다시 계속 오늘 어제 내일 지금 이제 나는 내가 나를 나의 나도 우리 저는 제가 ' +
   '이런 그런 저런 이거 그거 이것 그것 했다 하고 해서 하는 하다 했는데 했지만 한다 있다 있는 있어서 있었다 없다 없는 없어서 되다 됐다 되어 된다 같다 같은 같이 때문에 위해 대해 통해 ' +
@@ -298,13 +315,13 @@ const hasKeyword = (e, w) => { const s = entryWords(e.text); return s.has(w) || 
 /* ---------- 백업 ---------- */
 function makeBackup() {
   const items = [...Store.items.values()].filter(i => i.u > 0).map(({ id, kind, data, u, deleted }) => ({ id, kind, data, u, deleted }));
-  return { app: 'mind-calendar', version: 1, exportedAt: new Date().toISOString(), items };
+  return { app: 'mind-calendar', version: 2, exportedAt: new Date().toISOString(), items };
 }
 function readBackup(text) {
   let j;
   try { j = JSON.parse(text); } catch { throw new Error('백업 파일을 읽을 수 없어요. 파일이 손상되었거나 다른 형식이에요.'); }
   if (j?.app !== 'mind-calendar' || !Array.isArray(j.items)) throw new Error('마음 캘린더 백업 파일이 아니에요.');
-  if (j.version > 1) throw new Error('더 새로운 버전의 앱에서 만든 백업이에요. 앱을 업데이트해 주세요.');
+  if (j.version > 2) throw new Error('더 새로운 버전의 앱에서 만든 백업이에요. 앱을 업데이트해 주세요.');
   const items = j.items.map(cleanItem);
   return { exportedAt: j.exportedAt, items: items.filter(Boolean), bad: items.filter(i => !i).length };
 }

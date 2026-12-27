@@ -16,6 +16,7 @@ const ICON = {
   user: '<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20q1-6 7.500-6t7.500 6"/>', save: '<path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14"/>',
   smile: '<circle cx="12" cy="12" r="8.500"/><path d="M8.500 14q3.500 3.500 7 0M9 9.500v.5M15 9.500v.5"/>', flag: '<path d="M6 21V4h11l-2.500 4L17 12H6"/>',
   help: '<circle cx="12" cy="12" r="8.500"/><path d="M9.500 9.500q.3-2.500 2.600-2.500 2.400 0 2.400 2.200 0 1.500-2.500 2.800v1.500M12 16.500v.3"/>',
+  repeat: '<path d="M5 11V9.500a3 3 0 0 1 3-3h10M15 3.500l3 3-3 3M19 13v1.500a3 3 0 0 1-3 3H6M9 20.500l-3-3 3-3"/>', clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', tool: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', trash: '<path d="M5 7h14M10 7V4.500h4V7M7 7l1 12.500h8L17 7"/>',
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
@@ -24,7 +25,7 @@ const ib = (act, name, label, attrs = '') => `<button class="ib" data-act="${act
 const labelDate = s => { const d = toDate(s); return `${d.getMonth() + 1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`; };
 const labelFull = s => `${s.slice(0, 4)}년 ${labelDate(s)}`;
 const labelWeek = s => { const a = weekStart(s), b = addDays(a, 6); return `${+a.slice(5, 7)}월 ${+a.slice(8)}일 ~ ${+b.slice(5, 7)}월 ${+b.slice(8)}일`; };
-const dayText = p => p.days.length === 7 ? '매일' : p.days.map(d => DOW[d]).join('·');
+const dayText = p => p.rep ? repText(p.rep) : p.n ? `이 주에 ${p.n}번` : p.days.length === 7 ? '매일' : p.days.map(d => DOW[d]).join('·');
 
 // 그날의 목표 이름. 앞의 동그라미가 달성하면 칠해집니다.
 function goalMarks(todos) {
@@ -37,7 +38,7 @@ const CROWN = '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d
 // 기록 수, 목표 달성 횟수, 많이 느낀 감정 요약 (달력·주·일 공통)
 function sumBar(from, to, extra = '') {
   const list = entriesIn(from, to), gs = goalStats(from, to), top = emotionStats(list)[0];
-  const total = gs.reduce((a, g) => a + g.total, 0), done = gs.reduce((a, g) => a + g.done, 0);
+  const total = gs.reduce((a, g) => a + g.total, 0), done = gs.reduce((a, g) => a + g.ok, 0);
   return `<div class="sum${extra ? ' cal' : ''}"><div><span>기록</span><b>${list.length}개</b></div><div><span>목표 달성</span><b>${total ? `${done}/${total}회` : '-'}</b></div>
     <div><span>많이 느낀 감정</span><b class="sume">${top ? `${emoFace(top.emo, 20)}${esc(top.emo.name)} <small>${top.n}회</small>` : '-'}</b></div>${extra}</div>`;
 }
@@ -55,42 +56,38 @@ function calPage() {
     <button class="fab" data-act="newEntry" data-date="${S.view === 'day' ? d : today()}" aria-label="${S.view === 'day' ? '이 날' : '오늘'} 기록 추가">${icon('plus')}</button>`;
 }
 
+// 감정 구슬처럼 두 색이 섞인 무늬. 바탕(칸의 색)은 마지막 감정, 물결은 많이 느낀 감정의 색이고 날짜마다 방향이 다릅니다.
+const marble = (color, date) => `<svg class="marble" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="color:${safeColor(color)}"><g transform="rotate(${+date.slice(8) * 67 % 360} 50 50)">
+  <path d="M-40 18C-8 -6 14 40 46 22S92 -8 142 20V52C104 34 92 66 58 54S10 28 -40 58Z"/><path d="M-40 84C-6 62 22 104 54 82S100 74 142 92V122H-40Z"/><path class="thin" d="M-40 70C2 46 30 86 62 66S112 58 142 74"/><path class="lite" d="M-40 8C0 -14 18 30 50 12S100 -14 142 8M-40 64C0 40 26 78 60 60S108 48 142 64"/></g></svg>`;
 function monthView(date) {
   const [from, to] = rangeOf('month', date);
-  let rows = '';
-  for (let w = weekStart(from); w <= to; w = addDays(w, 7)) {
-    const plans = plansOf(w), won = weekCleared(w);
-    rows += `<button class="goalcell${won ? ' won' : ''}" data-act="week" data-date="${w}" aria-label="${labelWeek(w)} 주간 목표 ${plans.length}개${won ? ', 모두 달성' : ''}">
-      ${won ? CROWN : ''}${plans.length ? plans.slice(0, 3).map(p => { const g = goal(p.goal); return `<span class="gname">${goalSvg(g.icon)}<b>${esc(g.name)}</b></span>`; }).join('') + (plans.length > 3 ? `<span class="more">+${plans.length - 3}</span>` : '') : `<span class="add">${icon('plus')}</span>`}</button>`;
-    for (let i = 0; i < 7; i++) {
-      const d = addDays(w, i), m = mainEmotion(d), todos = todosOf(d), out = d < from || d > to;
-      const say = [labelDate(d), m && '주요 감정 ' + m.name, todos.length && `목표 ${todos.length}개 중 ${todos.filter(t => t.done).length}개 완료`].filter(Boolean).join(', ');
-      rows += `<button class="cell d${i}${out ? ' out' : ''}${d === today() ? ' now' : ''}" data-act="day" data-date="${d}" aria-label="${esc(say)}"${m ? ` style="--c:${safeColor(m.color)}"` : ''}>
-        <span class="num">${+d.slice(8)}</span><span class="mid">${m ? emoFace(m) : ''}</span>${goalDots(todos)}</button>`;
-    }
+  let cells = '';
+  for (let d = weekStart(from), end = addDays(weekStart(to), 6); d <= end; d = addDays(d, 1)) {
+    const m = mainEmotion(d), l = lastEmotion(d), two = l && l.id !== m.id, marks = marksOf(d), won = dayWon(d), out = d < from || d > to;
+    const say = [labelDate(d), m && '많이 느낀 감정 ' + m.name, two && '마지막 감정 ' + l.name, marks.length && `목표 ${marks.length}개 중 ${marks.filter(t => t.done).length}개 완료`, won && '모두 달성'].filter(Boolean).join(', ');
+    cells += `<button class="cell d${dow(d)}${out ? ' out' : ''}${d === today() ? ' now' : ''}" data-act="day" data-date="${d}" aria-label="${esc(say)}"${m ? ` style="--c:${safeColor(l.color)}"` : ''}>
+      ${two && l.color !== m.color ? marble(m.color, d) : ''}<span class="num">${+d.slice(8)}</span>${won ? CROWN : ''}<span class="mid${two ? ' two' : ''}">${m ? emoFace(m) : ''}${two ? emoFace(l) : ''}</span>${goalDots(marks)}</button>`;
   }
-  return `<div class="grid head"><span class="gh">목표</span>${DOW.map((n, i) => `<span class="d${i}">${n}</span>`).join('')}</div><div class="grid body">${rows}</div>`;
+  return `<div class="grid head">${DOW.map((n, i) => `<span class="d${i}">${n}</span>`).join('')}</div><div class="grid body">${cells}</div>`;
 }
-
-function weekGoalCard(w) {
-  const plans = plansOf(w), prev = plansOf(addDays(w, -7));
-  return `<section class="card"><div class="row"><h3>이 주의 목표</h3><button class="txt" data-act="planNew" data-week="${w}">+ 목표 추가</button></div>
-    ${plans.length ? plans.map(p => {
-      const g = goal(p.goal), n = p.days.filter(d => isDone(p.id, addDays(p.week, d))).length;
-      return `<div class="delrow"><button class="item" data-act="planEdit" data-id="${p.id}"><span class="gi">${goalSvg(g.icon)}</span><span class="grow"><b>${esc(g.name)}</b>${p.note ? `<span>${esc(p.note)}</span>` : ''}<small>${dayText(p)}</small></span><span class="cnt">${n}/${p.days.length}</span></button>${ib('planDel', 'trash', `${esc(g.name)} 목표 삭제`, `data-id="${p.id}"`)}</div>`;
-    }).join('') : `<p class="empty">아직 정한 목표가 없어요.</p>${prev.length ? `<button class="btn sub" data-act="planCopy" data-week="${w}">지난주 목표 그대로 가져오기</button>` : ''}`}</section>`;
+function weekGoalCard(w, date = w) {
+  const plans = plansOf(w), prev = plansOf(addDays(w, -7)).filter(p => !p.rep);
+  return `<section class="card"><div class="row"><h3>이 주의 목표</h3><button class="txt" data-act="planNew" data-date="${date}">+ 목표 추가</button></div>
+    ${plans.map(p => {
+      const g = goal(p.goal);
+      return `<div class="delrow"><button class="item" data-act="planEdit" data-id="${p.id}" data-date="${date}"><span class="gi">${goalSvg(g.icon)}</span><span class="grow"><b>${esc(g.name)}</b>${p.note ? `<span>${esc(p.note)}</span>` : ''}<small>${p.rep ? icon('repeat') : ''}${dayText(p)}</small></span><span class="cnt">${timesDone(p)}/${p.n || p.days.length}</span></button>${ib('planDel', 'trash', `${esc(g.name)} 목표 삭제`, `data-id="${p.id}"`)}</div>`;
+    }).join('') || '<p class="empty">아직 정한 목표가 없어요.</p>'}${prev.length && plans.every(p => p.rep) ? `<button class="btn sub" data-act="planCopy" data-week="${w}">지난주 목표 그대로 가져오기</button>` : ''}</section>`;
 }
-
 function weekView(date) {
   const w = weekStart(date);
-  return `<div class="pad">${weekGoalCard(w)}${[0, 1, 2, 3, 4, 5, 6].map(i => {
+  return `<div class="pad">${weekGoalCard(w, date)}${[0, 1, 2, 3, 4, 5, 6].map(i => {
     const d = addDays(w, i), es = entriesOf(d), hours = new Map();
     for (const e of es) for (const x of e.emos.map(emo).filter(Boolean)) { const h = toHour(e.time); hours.set(h, [...(hours.get(h) || []), x]); }
     const slots = [...hours].sort((a, b) => a[0] < b[0] ? -1 : 1);
     const say = [labelDate(d), ...slots.map(([h, l]) => `${hourText(h)} ${l.map(x => x.name).join(' ')}`)].join(', ');
     return `<button class="wday${d === today() ? ' now' : ''}" data-act="day" data-date="${d}" aria-label="${esc(say)}">
       <span class="wd d${i}"><small>${DOW[i]}</small><b>${+d.slice(8)}</b></span>
-      <span class="slots">${slots.map(([h, l]) => `<span class="slot"><small>${hourText(h)}</small><span>${l.map(x => emoFace(x, 32)).join('')}</span></span>`).join('') || `<small>${es.length ? '감정 없이 쓴 기록만 있어요' : '기록 없음'}</small>`}</span>${goalMarks(todosOf(d))}</button>`;
+      <span class="slots">${slots.map(([h, l]) => `<span class="slot"><small>${hourText(h)}</small><span>${l.map(x => emoFace(x, 32)).join('')}</span></span>`).join('') || `<small>${es.length ? '감정 없이 쓴 기록만 있어요' : '기록 없음'}</small>`}</span>${goalMarks(marksOf(d))}</button>`;
   }).join('')}</div>`;
 }
 
@@ -98,9 +95,10 @@ const emoChips = ids => ids.map(emo).filter(Boolean).map(e => `<span class="echi
 
 function dayContent(d) {
   const todos = todosOf(d), es = entriesOf(d), past = otherYears(d);
-  return `<section class="card"><div class="row"><h3>${d === today() ? '오늘 할 일' : '이날 할 일'}</h3><button class="txt" data-act="week" data-date="${weekStart(d)}">주간 목표</button></div>
-    ${todos.length ? todos.map(t => { const g = goal(t.goal); return `<button class="todo" role="checkbox" aria-checked="${t.done}" data-act="toggle" data-id="${t.id}" data-date="${d}"><span class="box">${icon('check')}</span><span class="gi">${goalSvg(g.icon)}</span><span class="grow"><b>${esc(g.name)}</b>${t.note ? `<span>${esc(t.note)}</span>` : ''}</span></button>`; }).join('')
-      : '<p class="empty">정해 둔 목표가 없어요.</p>'}</section>
+  return `<section class="card"><div class="row"><h3>${d === today() ? '오늘 할 일' : '이날 할 일'}</h3><button class="txt" data-act="planNew" data-date="${d}">+ 목표 추가</button></div>
+    ${todos.length ? todos.map(t => { const g = goal(t.goal); return `<div class="delrow"><button class="todo" role="checkbox" aria-checked="${t.done}" data-act="toggle" data-id="${t.id}" data-date="${d}"><span class="box">${icon('check')}</span><span class="gi">${goalSvg(g.icon)}</span><span class="grow"><b>${esc(g.name)}</b>${t.note ? `<span>${esc(t.note)}</span>` : ''}${t.n ? `<small>이 주에 ${timesDone(t)}/${t.n}번</small>` : ''}</span></button>${ib('planEdit', 'edit', `${esc(g.name)} 목표 수정`, `data-id="${t.id}" data-date="${d}"`)}</div>`; }).join('')
+      : '<p class="empty">정해 둔 목표가 없어요. 목표 추가를 눌러 정해 보세요.</p>'}
+    <button class="txt sub" data-act="week" data-date="${d}">이 주의 목표 모두 보기</button></section>${sleepCard(d)}
     <section class="card"><h3>나의 행동과 감정</h3>
     ${es.map(e => `<div class="delrow"><button class="entry" data-act="entryEdit" data-id="${e.id}"><time>${hourText(e.time)}</time><span class="grow">${e.text ? `<span class="body">${esc(e.text)}</span>` : ''}<span class="chips">${emoChips(e.emos)}</span></span></button>${ib('entryDel', 'trash', `${hourText(e.time)} 기록 삭제`, `data-id="${e.id}"`)}</div>`).join('') || '<p class="empty">아직 기록이 없어요. 지금 어떤 일이 있었나요?</p>'}
     <button class="addline" data-act="newEntry" data-date="${d}">${icon('plus')} 기록 추가</button></section>
@@ -108,6 +106,16 @@ function dayContent(d) {
     ${past.map(p => { const m = mainEmotion(p); return `<div class="year"><div class="yh">${m ? emoFace(m, 30) : ''}<b>${p.slice(0, 4)}년</b><small>${DOW[dow(p)]}요일${m ? ' · ' + esc(m.name) : ''}</small></div>
       ${entriesOf(p).map(e => `<div class="old"><time>${hourText(e.time)}</time><div class="grow">${e.text ? `<div class="body">${esc(e.text)}</div>` : ''}<div class="chips">${emoChips(e.emos)}</div></div></div>`).join('')}</div>`; }).join('') || '<p class="empty">해가 바뀌면 같은 날의 내가 여기에 나타나요.</p>'}</section>`;
 }
+
+// 기상·취침 시각. 숫자만 적으면 되고, 휴대폰에서는 숫자 자판이 뜹니다.
+function sleepCard(d) {
+  if (sleepHidden()) return '';
+  return `<section class="card"><h3>기상 · 취침</h3><div class="sleep">${Object.keys(SLEEP).map(k => {
+    const t = sleepAt(k, d);
+    return `<div><label>${SLEEP[k][1]} 시간<input data-sleep="${k}" data-date="${d}" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="5" placeholder="${k === 'wake' ? '0630' : '2330'}" value="${t}"></label><button class="ampm" data-act="ampm" data-v="${k}" data-date="${d}" ${t ? '' : 'hidden'}>${t ? ampmText(t) : ''}</button></div>`;
+  }).join('')}</div><p class="hint">숫자만 적어도 돼요. 0630은 오전 6시 30분, 2330은 오후 11시 30분이에요.</p></section>`;
+}
+const ampmText = t => `<b>${clockText(t)}</b> <span>오전/오후 바꾸기</span>`;
 
 /* ---------- 통계 탭 ---------- */
 function statPage() {
@@ -122,7 +130,31 @@ function statPage() {
       <button class="bar" data-act="statOpen" data-id="${e.id}" aria-expanded="${s.open === e.id}">${emoFace(e, 32)}<span class="bn">${esc(e.name)}</span><span class="track"><i style="width:${n / max * 100}%;background:${safeColor(e.color)}"></i></span><b>${n}회</b></button>
       ${s.open === e.id ? statDetail(e, list.filter(x => x.emos.includes(e.id))) : ''}`).join('')}</section>` : ''}
     <section class="card"><h3>목표 달성 횟수</h3>${gs.length ? `<p class="hint">칠해진 막대는 달성한 횟수, 옅은 막대는 목표로 정한 횟수예요.${from <= today() && to > today() ? ' 오늘까지만 세었어요.' : ''}</p>` + gs.map(({ goal: g, total, done }) => `
-      <div class="bar"><span class="gi">${goalSvg(g.icon)}</span><span class="bn">${esc(g.name)}</span><span class="track"><span class="plan" style="width:${total / most * 100}%"><i style="width:${done / total * 100}%"></i></span></span><b>${done}회<small>목표 ${total}회</small></b></div>`).join('') : '<p class="empty">이 기간에는 확인할 목표가 없어요.</p>'}</section></div>`;
+      <div class="bar"><span class="gi">${goalSvg(g.icon)}</span><span class="bn">${esc(g.name)}</span><span class="track"><span class="plan" style="width:${total / most * 100}%"><i style="width:${Math.min(1, done / total) * 100}%"></i></span></span><b>${done}회<small>목표 ${total}회</small></b></div>`).join('') : '<p class="empty">이 기간에는 확인할 목표가 없어요.</p>'}</section>${sleepHidden() ? '' : `<section class="card"><h3>기상 · 취침 시간</h3>${timeChart('wake', from, to, s.kind)}${timeChart('bed', from, to, s.kind)}</section>`}</div>`;
+}
+// 시각 그래프. 위로 갈수록 늦은 시각이고, 점선은 평균입니다. 연간은 달마다의 평균을 보여 줍니다.
+function timeChart(k, from, to, kind) {
+  const name = SLEEP[k][1], all = sleepAvg(k, from, to);
+  if (!all) return `<div class="tchart"><div class="th"><b>평균 ${name}</b><span>-</span></div><p class="empty">이 기간에 적은 ${name} 시간이 없어요.</p></div>`;
+  const pts = periods(from, to, kind).map(([a, b, l, t]) => { const v = sleepAvg(k, a, b); return { v: v && v.avg, l, say: `${t} · ` + (v ? (kind === 'year' ? `평균 ${minText(v.avg)} (${v.n}일)` : minText(v.avg)) : '기록 없음') }; });
+  const vs = pts.filter(p => p.v !== null).map(p => p.v);
+  let lo = Math.floor((Math.min(...vs) - 10) / 60) * 60, hi = Math.ceil((Math.max(...vs) + 10) / 60) * 60;
+  if (hi - lo < 120) hi += 60;
+  const y = v => (hi - v) / (hi - lo) * 100, x = i => (i + .5) / pts.length * 100, mid = (lo + hi) / 2;
+  let path = '', on = false;
+  pts.forEach((p, i) => { if (p.v === null) { on = false; return; } path += `${on ? 'L' : 'M'}${x(i).toFixed(2)} ${y(p.v).toFixed(2)}`; on = true; });
+  return `<div class="tchart ${k}"><div class="th"><b>평균 ${name}</b><span>${minText(all.avg)}</span><small>${all.n}일 기록</small></div>
+    <div class="tbox"><div class="ty">${[hi, mid, lo].map(v => `<small style="top:${y(v)}%">${minText((v + 1440) % 1440).replace(':00', '시')}</small>`).join('')}</div>
+    <div class="tp"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="M0 0H100M0 50H100M0 100H100"/><path class="a" d="M0 ${y(all.avg).toFixed(2)}H100"/><path class="l" d="${path}"/></svg>
+    ${pts.map((p, i) => `<button data-act="tip" data-tip="${p.say}" aria-label="${p.say}" style="left:${i / pts.length * 100}%;width:${100 / pts.length}%">${p.v === null ? '' : `<i style="top:${y(p.v)}%"></i>`}<small>${p.l}</small></button>`).join('')}</div></div>
+    <p class="tip">점을 누르면 자세히 보여요. 점선은 평균이에요.</p></div>`;
+}
+// 그래프의 칸 나누기: [시작, 끝, 아래 글자, 읽는 이름]
+function periods(from, to, kind) {
+  const cols = [];
+  if (kind === 'year') for (let m = 0; m < 12; m++) { const [a, b] = rangeOf('month', addMonths(from, m)); cols.push([a, b, `${m + 1}`, `${m + 1}월`]); }
+  else for (let d = from; d <= to; d = addDays(d, 1)) { const n = +d.slice(8); cols.push([d, d, kind === 'week' ? DOW[dow(d)] : n === 1 || n % 5 === 0 ? `${n}` : '', labelDate(d)]); }
+  return cols;
 }
 function statDetail(e, list) {
   const w = S.stat.word, ks = keywords(list), show = (w ? list.filter(x => hasKeyword(x, w)) : list).slice().reverse();
@@ -130,9 +162,7 @@ function statDetail(e, list) {
     ${show.slice(0, 30).map(x => `<button class="hit" data-act="day" data-date="${x.date}"><small>${labelFull(x.date)} ${hourText(x.time)}</small><span>${esc(x.text) || '(내용 없음)'}</span></button>`).join('')}${show.length > 30 ? `<p class="hint">최근 30개만 보여요. 전체 ${show.length}개</p>` : ''}</div>`;
 }
 function trend(from, to, kind) {
-  const cols = [];
-  if (kind === 'year') for (let m = 0; m < 12; m++) { const [a, b] = rangeOf('month', addMonths(from, m)); cols.push([a, b, `${m + 1}`, `${m + 1}월`]); }
-  else for (let d = from; d <= to; d = addDays(d, 1)) { const n = +d.slice(8); cols.push([d, d, kind === 'week' ? DOW[dow(d)] : n === 1 || n % 5 === 0 ? `${n}` : '', labelDate(d)]); }
+  const cols = periods(from, to, kind);
   const data = cols.map(([a, b, l, t]) => { const z = zoneCounts(entriesIn(a, b)); return { z, l, t, n: Object.values(z).reduce((x, y) => x + y, 0) }; });
   const max = Math.max(...data.map(d => d.n)), say = d => `${d.t} · ` + (d.n ? ZONE_KEYS.filter(k => d.z[k]).map(k => `${ZONES[k].name} ${d.z[k]}회`).join(', ') : '기록 없음');
   return `<div class="trend" data-n="${data.length}">${data.map(d => `<button data-tip="${say(d)}" data-act="tip" aria-label="${say(d)}"><span class="col">${ZONE_KEYS.filter(k => d.z[k]).map(k => `<i style="height:${d.z[k] / max * 100}%;background:${ZONES[k].mark}"></i>`).join('')}</span><small>${d.l}</small></button>`).join('')}</div>
@@ -148,6 +178,8 @@ function morePage() {
     ${row('open" data-v="backup', 'save', '데이터 백업', '파일로 저장하고 다시 불러오기')}
     ${row('open" data-v="emotions', 'smile', '감정 추가·변경', '이모지 모양, 색, 이름, 영역 바꾸기')}
     ${row('open" data-v="goals', 'flag', '목표 리스트 추가·변경', '목표로 고를 항목 관리')}
+    ${row('open" data-v="rules', 'repeat', '목표 반복 관리', '매주, 매월, 몇 달마다 되풀이할 목표')}
+    ${row('open" data-v="features', 'tool', '기능', '기상·취침 보이기와 숨기기')}
     ${row('open" data-v="help', 'help', '사용 도움말', '처음이라면 읽어 보세요')}</section><p class="hint ver">버전 ${MC_VERSION}</p></div>`;
 }
 
@@ -155,13 +187,39 @@ function morePage() {
 // page = 전체 화면, sheet = 아래에서 올라오는 창
 const V = {
   day: { page: true, title: () => '하루 기록', body: o => `<div class="nav in">${ib('dayMove', 'left', '이전 날', 'data-n="-1"')}<h2>${labelFull(o.date)}</h2>${ib('dayMove', 'right', '다음 날', 'data-n="1"')}</div>${sumBar(o.date, o.date)}${dayContent(o.date)}` },
-  week: { title: o => labelWeek(o.week), body: o => weekGoalCard(o.week) },
+  week: { title: o => labelWeek(o.week), body: o => weekGoalCard(o.week, o.date) },
   plan: {
     title: o => o.id ? '목표 수정' : '목표 추가',
-    body: o => `<p class="lab">어떤 목표인가요?</p><div class="chips">${goals().map(g => `<button class="pick" aria-pressed="${o.goal === g.id}" data-act="planGoal" data-id="${g.id}">${goalSvg(g.icon)}${esc(g.name)}</button>`).join('')}<button class="pick new" data-act="open" data-v="goals">목록 관리</button></div>
-      <label class="lab" for="pnote">자세한 내용 <small>(선택)</small></label><input id="pnote" data-bind="note" maxlength="200" value="${esc(o.note)}" placeholder="예: 7시에 일어나기">
-      <p class="lab">언제 할까요?</p><div class="days"><button class="pick" aria-pressed="${o.days.length === 7}" data-act="planAll">매일</button>${DOW.map((n, i) => `<button class="dayb" aria-pressed="${o.days.includes(i)}" aria-label="${n}요일" data-act="planDay" data-n="${i}">${n}</button>`).join('')}</div>`,
+    body: o => `${goalPicker(o)}
+      <p class="lab">언제 할까요?</p><div class="chips">${[['all', '일주일 내내'], ['days', '특정 요일만'], ['count', '요일 상관없이 몇 번']].map(([k, n]) => `<button class="pick" aria-pressed="${o.mode === k}" data-act="planMode" data-v="${k}">${n}</button>`).join('')}</div>
+      ${o.mode === 'days' ? dayPicker(o) : o.mode === 'count' ? countPicker(o) : ''}
+      <p class="lab">반복할까요?</p><div class="chips">${[['', '이 주만'], ['1', '매주 계속']].map(([k, n]) => `<button class="pick" aria-pressed="${!!o.repeat === !!k}" data-act="planRepeat" data-v="${k}">${n}</button>`).join('')}<button class="pick new" data-act="planToRule">매월·격주 등 다른 반복</button></div>
+      <p class="hint">${o.repeat ? '다음 주에도, 다음 달에도 같은 규칙으로 계속 나와요. 더보기의 목표 반복 관리에서 바꾸거나 멈출 수 있어요.' : `${labelWeek(o.week)} 주에만 나와요.`}</p>`,
     foot: o => `${o.id ? '<button class="btn del" data-act="planDel">삭제</button>' : ''}<button class="btn" data-act="planSave">저장</button>`,
+  },
+  rule: {
+    title: o => o.id ? '반복 목표 수정' : '반복 목표 추가',
+    body: o => {
+      const rep = cleanRep(o), next = rep ? nextDates({ rep, from: rep.start, to: '' }, 3) : [];
+      return `${goalPicker(o)}
+      <p class="lab">얼마나 자주 할까요?</p><div class="chips">${Object.keys(FREQ).map(k => `<button class="pick" aria-pressed="${o.f === k}" data-act="ruleFreq" data-v="${k}">${FREQ[k][0]}</button>`).join('')}</div>
+      ${usesDays(o.f) ? '<p class="lab">무슨 요일에 할까요?</p>' + dayPicker(o) : o.f === 'count' ? '<p class="lab">일주일에 몇 번 할까요?</p>' + countPicker(o)
+        : o.f === 'month' ? `<p class="lab">며칠에 할까요? <small>여러 날을 골라도 돼요</small></p><div class="dates">${[...Array.from({ length: 31 }, (_, i) => i + 1), 0].map(n => `<button class="dayb${n ? '' : ' wide'}" aria-pressed="${o.dates.includes(n)}" data-act="ruleDate" data-n="${n}">${n || '말일'}</button>`).join('')}</div>` : ''}
+      <label class="lab" for="rstart">시작하는 날</label><input id="rstart" type="date" data-bind="start" data-redraw value="${esc(o.start)}">
+      <p class="hint">${!rep ? '빠진 내용을 골라 주세요.' : `<b>${repText(rep)}</b>${next.length ? ` · 다음 날짜: ${next.map(d => (d.slice(0, 4) === today().slice(0, 4) ? '' : d.slice(0, 4) + '년 ') + labelDate(d)).join(', ')}` : ''}`}${rep && ((byMonths(o.f) && +o.start.slice(8) > 28) || o.dates.some(x => x > 28 && o.f === 'month')) ? '<br>그 날짜가 없는 달에는 마지막 날에 나와요.' : ''}${o.id ? '<br>바꾼 규칙은 이제부터 적용되고, 지난 기록은 그대로 남아요.' : ''}</p>`;
+    },
+    foot: o => `${o.id ? '<button class="btn del" data-act="planDel">멈추기·삭제</button>' : ''}<button class="btn" data-act="ruleSave">저장</button>`,
+  },
+  rules: {
+    page: true, title: () => '목표 반복 관리',
+    body: () => `<section class="card"><div class="row"><h3>반복하는 목표</h3><button class="txt" data-act="ruleNew">+ 반복 추가</button></div><p class="hint">정해 두면 해당하는 날의 할 일과 달력에 저절로 나타나요.</p>${rules().map(p => {
+      const g = goal(p.goal), next = nextDates(p, 1)[0];
+      return `<div class="delrow"><button class="item" data-act="planEdit" data-id="${p.id}"><span class="gi">${goalSvg(g.icon)}</span><span class="grow"><b>${esc(g.name)}</b>${p.note ? `<span>${esc(p.note)}</span>` : ''}<small>${repText(p.rep)}${p.to ? ` · ${labelDate(p.to)}까지` : next ? ` · 다음 ${labelDate(next)}` : ''}</small></span>${icon('edit')}</button>${ib('planDel', 'trash', `${esc(g.name)} 반복 멈추기·삭제`, `data-id="${p.id}"`)}</div>`;
+    }).join('') || '<p class="empty">아직 반복하는 목표가 없어요.</p>'}</section>`,
+  },
+  features: {
+    page: true, title: () => '기능',
+    body: () => `<section class="card"><button class="item switch" role="switch" aria-checked="${!sleepHidden()}" data-act="sleepShow">${icon('clock')}<span class="grow"><b>기상 · 취침</b><small>하루 기록에 시간을 적고, 통계에서 평균과 그래프를 봐요</small></span><i></i></button><p class="hint">꺼도 이미 적은 시간은 지워지지 않아요. 다시 켜면 그대로 보여요.</p></section>`,
   },
   entry: {
     title: o => `${labelDate(o.date)} 기록`,
@@ -209,8 +267,10 @@ const V = {
     body: () => [
       ['하루 기록하기', '달력에서 날짜를 누르고 <b>기록 추가</b>를 누르세요. 시간은 자동으로 적히고, 상황과 감정을 남길 수 있어요. 감정은 여러 개 골라도 돼요. 적은 기록을 누르면 고칠 수 있고, 옆의 휴지통을 누르면 지울 수 있어요.'],
       ['감정 고르기', '네 가지 색으로 나뉜 감정이 한 화면에 모두 보여요. 느낀 감정을 여러 개 눌러도 되고, 아무 느낌이 없을 때는 가운데 회색 얼굴을 누르세요.'],
-      ['이번 주 목표 정하기', '달력의 가장 왼쪽 <b>목표</b> 칸을 누르세요. 목표 리스트에서 고르고, 매일 할지 특정 요일에 할지 정하면 해당 날짜의 할 일에 나타나요. 목표 옆의 휴지통을 누르면 그 주에서 지워져요.'],
-      ['달력 읽는 법', '칸의 색과 얼굴은 그날 가장 많이 고른 감정이에요. 횟수가 같으면 마지막에 입력한 감정이 보여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 어떤 목표인지는 왼쪽 목표 칸에서 볼 수 있어요. 한 주의 목표를 모두 달성하면 그 주 목표 칸에 노란 왕관이 붙어요.'],
+      ['목표 정하기', '날짜를 열고 <b>목표 추가</b>를 누르세요. 일주일 내내 할지, 특정 요일에만 할지, 요일 상관없이 몇 번 할지 고를 수 있어요. 그 주에만 할 수도 있고 매주 계속할 수도 있어요. 목표 옆의 연필을 누르면 바꾸거나 지울 수 있어요.'],
+      ['목표 반복하기', '<b>더보기 → 목표 반복 관리</b>에서 매월 정한 날짜, 말일, 주중, 주말, 2주·4주마다, 몇 달마다처럼 되풀이할 목표를 정해 두세요. 규칙을 바꾸거나 멈춰도 지난 기록은 남아요.'],
+      ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 얼굴은 마지막에 느낀 감정이에요. 둘이 같으면 하나만 보여요. 칸의 색은 마지막 감정의 색이고, 두 감정이 다르면 두 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
+      ['기상·취침 시간', '날짜를 열고 숫자만 적으면 돼요. 통계에서 평균 시간과 그래프를 볼 수 있어요. 필요 없으면 <b>더보기 → 기능</b>에서 숨기세요.'],
       ['이동하기', '화면을 옆으로 밀거나 &lt; &gt; 를 누르면 이전·다음으로 넘어가요. 키보드 ← → 도 돼요.'],
       ['다른 해의 오늘', '날짜 화면 맨 아래에서 다른 해 같은 날의 기록을 볼 수 있어요.'],
       ['통계 보기', '감정 이름을 누르면 그때 자주 적은 낱말과 기록이 나와요. 낱말을 누르면 그 낱말이 든 기록만 보여요.'],
@@ -219,6 +279,12 @@ const V = {
   },
   confirm: { title: o => o.title, body: o => `<p class="ask">${esc(o.text)}</p>`, foot: o => o.buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-act="answer" data-n="${i}">${esc(b.t)}</button>`).join('') },
 };
+
+// 목표 고르기, 요일, 횟수: 주간 목표와 반복 목표 창이 함께 씁니다.
+const goalPicker = o => `<p class="lab">어떤 목표인가요?</p><div class="chips">${goals().map(g => `<button class="pick" aria-pressed="${o.goal === g.id}" data-act="planGoal" data-id="${g.id}">${goalSvg(g.icon)}${esc(g.name)}</button>`).join('')}<button class="pick new" data-act="open" data-v="goals">목록 관리</button></div>
+  <label class="lab" for="pnote">자세한 내용 <small>(선택)</small></label><input id="pnote" data-bind="note" maxlength="200" value="${esc(o.note)}" placeholder="예: 7시에 일어나기">`;
+const dayPicker = o => `<div class="days">${DOW.map((n, i) => `<button class="dayb" aria-pressed="${o.days.includes(i)}" aria-label="${n}요일" data-act="planDay" data-n="${i}">${n}</button>`).join('')}</div>`;
+const countPicker = o => `<div class="days">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="dayb" aria-pressed="${o.n === n}" aria-label="${n}번" data-act="planCount" data-n="${n}">${n}</button>`).join('')}<span>번</span></div>`;
 
 let guard = false; // 휴대폰의 뒤로 가기 버튼으로 창을 닫기 위한 표시
 function open(type, props = {}) {
@@ -259,7 +325,8 @@ function refresh() {
   const main = $('#main');
   document.body.dataset.screen = S.screen;
   if (S.screen === 'app') {
-    main.innerHTML = { cal: calPage, stat: statPage, more: morePage }[S.tab]();
+    // 기상·취침 시각을 적는 중에는 다시 그리지 않습니다.
+    if (!document.activeElement?.matches('#main [data-sleep]')) main.innerHTML = { cal: calPage, stat: statPage, more: morePage }[S.tab]();
     $('#tabs').innerHTML = [['cal', 'cal', '캘린더'], ['stat', 'chart', '통계'], ['more', 'more', '더보기']].map(([k, i, n]) => `<button data-act="tab" data-v="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${icon(i)}<span>${n}</span></button>`).join('');
   } else main.innerHTML = S.screen === 'login' ? loginPage() : '';
   // 글을 쓰고 있는 창은 다시 그리지 않습니다(한글 입력이 끊기지 않게).
@@ -334,27 +401,71 @@ const A = {
   answer(b) { const o = top_(), d = o.done; o.done = null; const v = o.buttons[+b.dataset.n].v; close(o); d(v); },
   open(b) { open(b.dataset.v); },
 
-  week(b) { open('week', { week: b.dataset.date }); },
-  planNew(b) { open('plan', { week: b.dataset.week, goal: null, note: '', days: [0, 1, 2, 3, 4, 5, 6] }); },
-  planEdit(b) { const p = Store.live('plan').find(x => x.id === b.dataset.id); if (p) open('plan', { ...p, days: [...p.days] }); },
-  async planCopy(b) { const w = b.dataset.week; await Store.save(plansOf(addDays(w, -7)).map((p, i) => ({ id: uid('pl'), kind: 'plan', data: { week: w, goal: p.goal, note: p.note, days: p.days, c: Date.now() + i } }))); refresh(); },
+  week(b) { const d = b.dataset.date; open('week', { week: weekStart(d), date: d }); },
+  planNew(b) { const d = b.dataset.date; open('plan', { week: weekStart(d), date: d, goal: null, note: '', mode: 'all', days: [dow(d)], n: 3, repeat: false }); },
+  planEdit(b) {
+    const p = planById(b.dataset.id), d = b.dataset.date;
+    if (p?.rep) open('rule', { id: p.id, goal: p.goal, note: p.note, c: p.c, ...p.rep, days: p.rep.days.length ? p.rep.days : [dow(p.rep.start)], dates: p.rep.dates.length ? p.rep.dates : [+p.rep.start.slice(8)], n: p.rep.n || 3 });
+    else if (p) open('plan', { ...p, date: d || p.week, mode: p.n ? 'count' : p.days.length === 7 ? 'all' : 'days', days: p.days.length ? p.days : [dow(d || p.week)], n: p.n || 3, repeat: false });
+  },
+  async planCopy(b) { const w = b.dataset.week; await Store.save(plansOf(addDays(w, -7)).filter(p => !p.rep).map((p, i) => ({ id: uid('pl'), kind: 'plan', data: { week: w, goal: p.goal, note: p.note, n: p.n || 0, days: p.days, c: Date.now() + i } }))); refresh(); },
   planGoal(b) { const o = top_(); o.goal = b.dataset.id; touch(o); },
-  planAll() { const o = top_(); o.days = o.days.length === 7 ? [] : [0, 1, 2, 3, 4, 5, 6]; touch(o); },
+  planMode(b) { const o = top_(); o.mode = b.dataset.v; touch(o); },
+  planRepeat(b) { const o = top_(); o.repeat = !!b.dataset.v; touch(o); },
   planDay(b) { const o = top_(), n = +b.dataset.n; o.days = o.days.includes(n) ? o.days.filter(x => x !== n) : [...o.days, n].sort(); touch(o); },
+  planCount(b) { const o = top_(); o.n = +b.dataset.n; touch(o); },
   async planSave() {
-    const o = top_();
+    const o = top_(), days = o.mode === 'all' ? [0, 1, 2, 3, 4, 5, 6] : o.mode === 'days' ? o.days : [], n = o.mode === 'count' ? o.n : 0;
     if (!o.goal) return toast('목표를 하나 골라 주세요.');
-    if (!o.days.length) return toast('요일을 하나 이상 골라 주세요.');
-    await Store.put('plan', o.id || uid('pl'), { week: o.week, goal: o.goal, note: o.note.trim(), days: o.days, c: o.c || Date.now() });
+    if (!n && !days.length) return toast('요일을 하나 이상 골라 주세요.');
+    if (o.saving) return;
+    o.saving = true;
+    try {
+      if (o.repeat) await saveRule({ planId: o.id, goal: o.goal, note: o.note.trim(), rep: cleanRep({ f: n ? 'count' : days.length === 7 ? 'daily' : 'week', days, n, start: o.week }) });
+      else await Store.put('plan', o.id || uid('pl'), { week: o.week, goal: o.goal, note: o.note.trim(), n, days, c: o.c || Date.now() });
+    } catch { o.saving = false; return; }
     close(o);
+  },
+  // 주간 목표를 쓰다가 다른 반복을 고르면, 적은 내용을 그대로 들고 반복 창으로 옮깁니다.
+  planToRule() {
+    const o = top_(), f = o.mode === 'count' ? 'count' : o.mode === 'days' ? 'week' : 'daily';
+    close(o);
+    open('rule', { planId: o.id, goal: o.goal, note: o.note, f, days: o.days, dates: [+o.date.slice(8)], n: o.n, start: o.id ? o.week : o.date, touched: true });
+  },
+  ruleNew() { const d = today(); open('rule', { goal: null, note: '', f: 'daily', days: [dow(d)], dates: [+d.slice(8)], n: 3, start: d }); },
+  ruleFreq(b) { const o = top_(); o.f = b.dataset.v; touch(o); },
+  ruleDate(b) { const o = top_(), n = +b.dataset.n; o.dates = o.dates.includes(n) ? o.dates.filter(x => x !== n) : [...o.dates, n]; touch(o); },
+  async ruleSave() {
+    const o = top_(), rep = cleanRep(o);
+    if (!o.goal) return toast('목표를 하나 골라 주세요.');
+    if (!rep) return toast(!validDate(o.start) ? '시작하는 날을 골라 주세요.' : usesDays(o.f) ? '요일을 하나 이상 골라 주세요.' : '날짜를 하나 이상 골라 주세요.');
+    if (o.saving) return;
+    o.saving = true;
+    try { await saveRule({ id: o.id, planId: o.planId, goal: o.goal, note: o.note.trim(), c: o.c, rep }); } catch { o.saving = false; return; }
+    close(o); toast('반복 목표를 저장했어요.');
   },
   // 삭제: 목록의 휴지통(data-id 있음)과 수정 창의 삭제 버튼이 함께 씁니다.
   async planDel(b) {
-    const id = b.dataset.id || top_().id, p = Store.live('plan').find(x => x.id === id);
-    if (p) await removeItem(id, `'${goal(p.goal).name}' 목표를 지울까요?`, `${labelWeek(p.week)} 주에서만 지워져요. 이 주에 체크한 기록도 통계에서 빠져요.`, !b.dataset.id);
+    const o = top_(), id = b.dataset.id || o.id, p = planById(id);
+    if (!p) return;
+    const name = goal(p.goal).name;
+    if (!p.rep) return removeItem(id, `'${name}' 목표를 지울까요?`, `${labelWeek(p.week)} 주에서만 지워져요. 이 주에 체크한 기록도 통계에서 빠져요.`, !b.dataset.id);
+    const how = await ask(`'${name}' 반복을 멈출까요?`, `${repText(p.rep)} 반복하는 목표예요. '앞으로 멈추기'는 지난 기록을 남겨 두고${p.rep.n ? ' 다음 주부터' : ''} 더 나오지 않게 해요. '모두 삭제'는 지난 날의 달성 기록도 달력과 통계에서 빼요.`,
+      [{ t: '취소', v: null, cls: 'sub' }, { t: '모두 삭제', v: 'all', cls: 'del' }, { t: '앞으로 멈추기', v: 'stop' }]);
+    if (!how) return;
+    if (how === 'all') await Store.remove(id); else await stopRule(p);
+    if (!b.dataset.id) close(o); else refresh();
+    toast(how === 'all' ? '지웠어요.' : '반복을 멈췄어요.');
   },
   async toggle(b) { const { id, date } = b.dataset; await Store.put('check', checkId(id, date), { done: !isDone(id, date) }); refresh(); $(`[data-act=toggle][data-id="${id}"]`, top_()?.el || $('#main'))?.focus({ preventScroll: true }); },
-
+  async ampm(b) {
+    const { v, date } = b.dataset, t = sleepAt(v, date);
+    if (!t) return;
+    const n = `${pad((+t.slice(0, 2) + 12) % 24)}:${t.slice(3)}`;
+    await setSleep(v, date, n);
+    b.previousElementSibling.querySelector('input').value = n; b.innerHTML = ampmText(n);
+  },
+  async sleepShow() { await Store.put('check', 'set_hide_sleep', { done: !sleepHidden() }); refresh(); $('[data-act=sleepShow]', top_()?.el)?.focus({ preventScroll: true }); },
   newEntry(b) { open('entry', { date: b.dataset.date, time: nowTime(), text: '', emos: [] }); },
   entryEdit(b) { const e = Store.live('entry').find(x => x.id === b.dataset.id); if (e) open('entry', { ...e, time: toHour(e.time), emos: [...e.emos] }); },
   emoPick(b) { const o = top_(), id = b.dataset.id; o.emos = o.emos.includes(id) ? o.emos.filter(x => x !== id) : [...o.emos, id]; touch(o); },
@@ -411,7 +522,7 @@ const A = {
   statMove(b) { const s = S.stat, n = +b.dataset.n; Object.assign(s, { date: s.kind === 'week' ? addDays(s.date, 7 * n) : addMonths(s.date.slice(0, 8) + '01', s.kind === 'year' ? 12 * n : n), open: null, word: null, tip: null }); refresh(); },
   statOpen(b) { const s = S.stat; s.open = s.open === b.dataset.id ? null : b.dataset.id; s.word = null; refresh(); },
   statWord(b) { const s = S.stat; s.word = s.word === b.dataset.v ? null : b.dataset.v; refresh(); },
-  tip(b) { S.stat.tip = b.dataset.tip; $('#tip').textContent = b.dataset.tip; },
+  tip(b) { const own = b.closest('.tchart'); if (own) { $('.tip', own).textContent = b.dataset.tip; return; } S.stat.tip = b.dataset.tip; $('#tip').textContent = b.dataset.tip; },
 
   async guest() { await Store.open('guest'); localStorage.setItem('mc_guest', '1'); S.screen = 'app'; refresh(); },
   toLogin() { while (OV.length) close(); Object.assign(S.auth, { mode: 'in', err: '', msg: '' }); S.screen = 'login'; refresh(); },
@@ -462,22 +573,40 @@ async function importFile(file) {
 
 /* ---------- 입력 받기 ---------- */
 document.addEventListener('click', e => {
-  const b = e.target.closest('[data-act]');
+  const b = e.target.closest('[data-act]'), typing = document.activeElement;
+  // 시각을 적다가 다른 버튼을 누르면 먼저 저장합니다(아이폰은 버튼을 눌러도 입력 칸이 그대로 있음).
+  if (typing?.matches('[data-sleep]') && typing !== e.target) typing.blur();
   if (b) { Promise.resolve(A[b.dataset.act](b)).catch(err => { console.error(err); toast('문제가 생겼어요. 다시 시도해 주세요.'); }); return; }
   if (e.target.classList.contains('sheet')) tryClose();
 });
 document.addEventListener('input', e => {
   const o = top_(), t = e.target;
+  if (t.dataset.sleep) {
+    const n = t.value.replace(/\D/g, '').slice(0, 4);
+    if (n.length === 4 && readTime(n) && e.inputType !== 'deleteContentBackward') { t.value = readTime(n); keepSleep(t); }
+  }
   if (o && t.dataset.bind) { o[t.dataset.bind] = t.value; o.touched = true; }
   if (o && 'color' in t.dataset) { o.color = t.value; o.touched = true; $('.preview', o.el).innerHTML = faceSvg(o.face, o.color, 96); }
 });
+// 적은 시각을 저장하고 옆의 오전/오후 글자만 고칩니다. 비우면 지우고, 시각이 아니면 이전 값으로 돌립니다.
+function keepSleep(t) {
+  const { sleep: k, date } = t.dataset, v = readTime(t.value), now = sleepAt(k, date);
+  if (!v && t.value.trim()) { toast('시각을 다시 확인해 주세요. 예: 0630, 2330'); t.value = now; return; }
+  t.value = v;
+  const b = t.closest('label').nextElementSibling;
+  b.hidden = !v; b.innerHTML = v ? ampmText(v) : '';
+  if (v !== now) setSleep(k, date, v).catch(() => {});
+}
 document.addEventListener('change', e => {
+  if (e.target.dataset.sleep) keepSleep(e.target);
+  if ('redraw' in e.target.dataset) draw(top_());
   if (e.target.id === 'importFile' && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; importFile(f); }
   if ('color' in e.target.dataset) { e.target.blur(); draw(top_()); }
 });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'auth') submitAuth(e.target); });
 document.addEventListener('pointerover', e => { const b = e.target.closest?.('[data-tip]'); if (b && e.pointerType === 'mouse') A.tip(b); });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.dataset?.sleep) e.target.blur();
   if (e.key === 'Escape' && OV.length && !e.isComposing) { e.preventDefault(); tryClose(); }
   if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.matches('input,textarea,select') && !e.altKey && !e.ctrlKey && !e.metaKey) slide(e.key === 'ArrowLeft' ? -1 : 1);
 });
