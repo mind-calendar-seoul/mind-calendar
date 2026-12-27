@@ -166,7 +166,7 @@ footer .btn { margin: 0; }
 .shapes { display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 5px; } .shapes button { padding: 5px; border-radius: 12px; border: 2px solid transparent; display: grid; place-items: center; } .shapes .face { width: 44px; height: 44px; } .shapes [aria-pressed=true] { border-color: var(--ac); background: var(--ac-soft); }
 
 /* 로그인 */
-.login { max-width: 400px; width: 100%; margin: auto; padding: 28px 20px; } .login > h1 { text-align: center; font-size: 25px; } .lead { text-align: center; color: var(--sub); margin-bottom: 22px; }
+.login { max-width: 400px; width: 100%; margin: auto; padding: 28px 20px; } .login > h1 { text-align: center; font-size: 25px; } .lead { text-align: center; color: #A3A8B3; font-size: 12px; margin-bottom: 22px; }
 .logo { display: block; width: auto; height: 210px; margin: 0 auto 14px; } .err { color: #A5352D; font-size: 14px; margin-top: 8px; } .links { display: flex; justify-content: space-between; margin-top: 16px; }
 [data-screen=login] #app { background: var(--bg); }
 

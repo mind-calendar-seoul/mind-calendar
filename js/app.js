@@ -272,7 +272,7 @@ function loginPage() {
   const pw = (l, ac) => `<label class="lab" for="apw">${l}</label><input id="apw" name="pw" type="password" autocomplete="${ac}" required ${ac === 'new-password' ? 'minlength="8" placeholder="8자 이상"' : ''}>`;
   const code = '<label class="lab" for="acode">메일로 받은 인증 번호</label><input id="acode" name="code" inputmode="numeric" autocomplete="one-time-code" required maxlength="12">';
   const link = (v, t) => `<button type="button" class="txt" data-act="authMode" data-v="${v}">${t}</button>`;
-  return `<div class="login"><img class="logo" src="icons/logo.png" width="489" height="600" alt="Mind Calendar"><h1>마음 캘린더</h1><p class="lead">오늘의 마음을 색으로 남겨요</p>
+  return `<div class="login"><img class="logo" src="icons/logo.png" width="489" height="600" alt="Mind Calendar"><p class="lead">오늘의 마음을 색으로 남겨요</p>
     ${Cloud.ready() ? `<form id="auth" class="card"><h3>${title}</h3>
       ${m === 'in' ? email + pw('비밀번호', 'current-password') : m === 'up' ? email + pw('비밀번호', 'new-password') : m === 'verify' ? `<p><b>${esc(a.email)}</b> 주소로 인증 메일을 보냈어요. 메일이 안 보이면 스팸함도 확인해 주세요.</p>
         <p class="hint">메일에 <b>링크</b>가 있으면 누른 뒤 여기로 돌아와 아래 버튼을 누르세요.</p><button type="button" class="btn" data-act="linkDone" ${a.busy ? 'disabled' : ''}>메일의 링크를 눌렀어요</button>
