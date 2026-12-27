@@ -198,3 +198,4 @@ footer .btn { margin: 0; }
 .gdots .on { background: var(--ac-deep); color: #fff; }
 @media (min-width: 640px) { .gdots { gap: 4px; } .gdots > span { width: 24px; height: 24px; } .gdots .gic { width: 17px; height: 17px; } }
 @media (max-width: 359px) { .cell { padding-inline: 1px; } .gdots { gap: 1px; } .gdots > span { width: 17px; height: 17px; } }
+.delrow > .ib + .ib { margin-left: 4px; } .ib:disabled { opacity: .25; cursor: default; }

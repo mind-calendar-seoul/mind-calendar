@@ -222,7 +222,8 @@ function groupBy(kind, key) {
   });
 }
 const entriesOf = date => groupBy('entry', 'date').get(date) || [];
-const plansOf = date => groupBy('plan', 'week').get(weekStart(date)) || [];
+// 한 주의 목표는 목표 리스트의 순서대로 보여 줍니다.
+const plansOf = date => [...(groupBy('plan', 'week').get(weekStart(date)) || [])].sort((a, b) => (goal(a.goal).o || 0) - (goal(b.goal).o || 0));
 // 그 주에 정한 목표를 한 주 내내 모두 달성했는지
 const weekCleared = date => { const ps = plansOf(date); return ps.length > 0 && ps.every(p => p.days.every(w => isDone(p.id, addDays(p.week, w)))); };
 const checkId = (planId, date) => `ck_${planId}_${date}`;

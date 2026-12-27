@@ -10,7 +10,7 @@ const isGuest = () => Store.acct === 'guest';
 
 /* ---------- 작은 그림 조각 ---------- */
 const ICON = {
-  left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', up: '<path d="M6 15l6-6 6 6"/>', down: '<path d="M6 9l6 6 6-6"/>', plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
   cal: '<rect x="4" y="5" width="16" height="15" rx="2.500"/><path d="M4 10h16M8 3v4M16 3v4"/>', chart: '<path d="M4 20h16M7 16v-4M12 16V7M17 16v-7"/>',
   more: '<circle cx="5.500" cy="12" r="1.300"/><circle cx="12" cy="12" r="1.300"/><circle cx="18.500" cy="12" r="1.300"/>', check: '<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   user: '<circle cx="12" cy="8.500" r="3.800"/><path d="M4.500 20q1-6 7.500-6t7.500 6"/>', save: '<path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14"/>',
@@ -185,12 +185,12 @@ const V = {
   },
   goals: {
     page: true, title: () => '목표 리스트',
-    body: () => `<section class="card"><div class="row"><h3>내 목표 리스트</h3><button class="txt" data-act="goalNew">+ 목표 추가</button></div><p class="hint">여기 있는 목표를 주간 목표에서 고르고, 통계도 이 이름으로 모아 보여 줘요.</p>${goals().map(g => `<button class="item" data-act="goalEdit" data-id="${g.id}"><span class="gi">${goalSvg(g.icon)}</span><span class="grow"><b>${esc(g.name)}</b></span>${icon('edit')}</button>`).join('') || '<p class="empty">목표가 없어요.</p>'}</section>`,
+    body: () => `<section class="card"><div class="row"><h3>내 목표 리스트</h3><button class="txt" data-act="goalNew">+ 목표 추가</button></div><p class="hint">여기 있는 목표를 주간 목표에서 고르고, 통계도 이 이름으로 모아 보여 줘요. 화살표를 누르면 순서가 바뀌고, 달력에도 이 순서로 나와요.</p>${goals().map((g, i, all) => `<div class="delrow"><button class="item" data-act="goalEdit" data-id="${g.id}"><span class="gi">${goalSvg(g.icon)}</span><span class="grow"><b>${esc(g.name)}</b></span>${icon('edit')}</button>${ib('goalMove', 'up', `${esc(g.name)} 위로`, `data-id="${g.id}" data-n="-1" ${i ? '' : 'disabled'}`)}${ib('goalMove', 'down', `${esc(g.name)} 아래로`, `data-id="${g.id}" data-n="1" ${i < all.length - 1 ? '' : 'disabled'}`)}</div>`).join('') || '<p class="empty">목표가 없어요.</p>'}</section>`,
   },
   goalEdit: {
     title: o => o.id ? '목표 수정' : '목표 추가',
     body: o => `<label class="lab" for="gname">이름</label><input id="gname" data-bind="name" maxlength="20" value="${esc(o.name)}" placeholder="예: 독서"><p class="lab">그림</p>
-      <div class="chips icons">${Object.keys(GOAL_ICONS).map(k => `<button class="pick" data-act="goalIcon" data-v="${k}" aria-pressed="${o.icon === k}" aria-label="그림 ${k}">${goalSvg(k)}</button>`).join('')}</div>`,
+      <div class="chips icons">${Object.keys(GOAL_ICONS).filter(k => !HIDDEN_GOAL_ICONS.includes(k)).map(k => `<button class="pick" data-act="goalIcon" data-v="${k}" aria-pressed="${o.icon === k}" aria-label="그림 ${k}">${goalSvg(k)}</button>`).join('')}</div>`,
     foot: o => `${o.id ? '<button class="btn del" data-act="goalDel">삭제</button>' : ''}<button class="btn" data-act="goalSave">저장</button>`,
   },
   account: {
@@ -388,6 +388,16 @@ const A = {
   goalNew() { open('goalEdit', { name: '', icon: 'flag' }); },
   goalEdit(b) { const g = goal(b.dataset.id); open('goalEdit', { ...g, icon: goalKey(g.icon) }); },
   goalIcon(b) { const o = top_(); o.icon = b.dataset.v; touch(o); },
+  async goalMove(b) {
+    const { id, n } = b.dataset, l = goals(), i = l.findIndex(g => g.id === id), j = i + +n;
+    if (i < 0 || !l[j]) return;
+    [l[i], l[j]] = [l[j], l[i]];
+    // 순서 번호가 달라진 목표만 저장합니다.
+    await Store.save(l.map(({ id, ...data }, o) => ({ id, kind: 'goal', data: { ...data, o }, same: data.o === o })).filter(x => !x.same));
+    refresh();
+    const at = m => $(`[data-act=goalMove][data-id="${id}"][data-n="${m}"]:not(:disabled)`, top_()?.el);
+    (at(n) || at(-n))?.focus({ preventScroll: true });
+  },
   async goalSave() {
     const o = top_(), name = o.name.trim();
     if (!name) return toast('목표 이름을 적어 주세요.');
