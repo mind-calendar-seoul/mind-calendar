@@ -31,13 +31,15 @@ function goalMarks(todos) {
   if (!todos.length) return '';
   return `<span class="marks">${todos.map(t => `<span class="${t.done ? 'on' : ''}"><i></i>${esc(goal(t.goal).name)}</span>`).join('')}</span>`;
 }
+// 달력 칸에는 그림만. 달성하면 색이 칠해집니다.
+const goalDots = todos => todos.length ? `<span class="gdots">${todos.map(t => `<span class="${t.done ? 'on' : ''}">${goalSvg(goal(t.goal).icon)}</span>`).join('')}</span>` : '';
 const CROWN = '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 18.500L2.500 7.500l5.200 4L12 4.500l4.300 7 5.200-4-1 11z"/></svg>';
 // 기록 수, 목표 달성 횟수, 많이 느낀 감정 요약 (달력·주·일 공통)
-function sumBar(from, to) {
+function sumBar(from, to, extra = '') {
   const list = entriesIn(from, to), gs = goalStats(from, to), top = emotionStats(list)[0];
   const total = gs.reduce((a, g) => a + g.total, 0), done = gs.reduce((a, g) => a + g.done, 0);
-  return `<div class="sum"><div><span>기록</span><b>${list.length}개</b></div><div><span>목표 달성</span><b>${total ? `${done}/${total}회` : '-'}</b></div>
-    <div><span>많이 느낀 감정</span><b class="sume">${top ? `${emoFace(top.emo, 20)}${esc(top.emo.name)} <small>${top.n}회</small>` : '-'}</b></div></div>`;
+  return `<div class="sum${extra ? ' cal' : ''}"><div><span>기록</span><b>${list.length}개</b></div><div><span>목표 달성</span><b>${total ? `${done}/${total}회` : '-'}</b></div>
+    <div><span>많이 느낀 감정</span><b class="sume">${top ? `${emoFace(top.emo, 20)}${esc(top.emo.name)} <small>${top.n}회</small>` : '-'}</b></div>${extra}</div>`;
 }
 const segs = (act, items, cur) => `<div class="tabs" role="tablist">${items.map(([k, n]) => `<button role="tab" aria-selected="${k === cur}" data-act="${act}" data-v="${k}">${n}</button>`).join('')}</div>`;
 
@@ -46,10 +48,9 @@ function calPage() {
   const d = S.date;
   const label = S.view === 'month' ? `${+d.slice(0, 4)}년 ${+d.slice(5, 7)}월` : S.view === 'week' ? labelWeek(d) : labelFull(d);
   const unit = { month: '달', week: '주', day: '날' }[S.view];
-  return `<header class="top"><span></span><h1>마음 캘린더</h1><button class="today-btn" data-act="goToday">오늘</button></header>
-    <div class="nav">${ib('move', 'left', '이전 ' + unit, 'data-n="-1"')}<h2 aria-live="polite">${label}</h2>${ib('move', 'right', '다음 ' + unit, 'data-n="1"')}</div>
+  return `<div class="nav cal">${ib('move', 'left', '이전 ' + unit, 'data-n="-1"')}<h2 aria-live="polite">${label}</h2>${ib('move', 'right', '다음 ' + unit, 'data-n="1"')}</div>
     ${segs('view', [['month', '달력'], ['week', '주'], ['day', '일']], S.view)}
-    ${sumBar(...(S.view === 'day' ? [d, d] : rangeOf(S.view, d)))}
+    ${sumBar(...(S.view === 'day' ? [d, d] : rangeOf(S.view, d)), '<button class="today-btn" data-act="goToday">오늘</button>')}
     ${S.view === 'month' ? monthView(d) : S.view === 'week' ? weekView(d) : `<div class="pad">${dayContent(d)}</div>`}
     <button class="fab" data-act="newEntry" data-date="${S.view === 'day' ? d : today()}" aria-label="${S.view === 'day' ? '이 날' : '오늘'} 기록 추가">${icon('plus')}</button>`;
 }
@@ -65,7 +66,7 @@ function monthView(date) {
       const d = addDays(w, i), m = mainEmotion(d), todos = todosOf(d), out = d < from || d > to;
       const say = [labelDate(d), m && '주요 감정 ' + m.name, todos.length && `목표 ${todos.length}개 중 ${todos.filter(t => t.done).length}개 완료`].filter(Boolean).join(', ');
       rows += `<button class="cell d${i}${out ? ' out' : ''}${d === today() ? ' now' : ''}" data-act="day" data-date="${d}" aria-label="${esc(say)}"${m ? ` style="--c:${safeColor(m.color)}"` : ''}>
-        <span class="num">${+d.slice(8)}</span><span class="mid">${m ? emoFace(m) : ''}</span>${goalMarks(todos)}</button>`;
+        <span class="num">${+d.slice(8)}</span><span class="mid">${m ? emoFace(m) : ''}</span>${goalDots(todos)}</button>`;
     }
   }
   return `<div class="grid head"><span class="gh">목표</span>${DOW.map((n, i) => `<span class="d${i}">${n}</span>`).join('')}</div><div class="grid body">${rows}</div>`;
@@ -209,7 +210,7 @@ const V = {
       ['하루 기록하기', '달력에서 날짜를 누르고 <b>기록 추가</b>를 누르세요. 시간은 자동으로 적히고, 상황과 감정을 남길 수 있어요. 감정은 여러 개 골라도 돼요. 적은 기록을 누르면 고칠 수 있고, 옆의 휴지통을 누르면 지울 수 있어요.'],
       ['감정 고르기', '네 가지 색으로 나뉜 감정이 한 화면에 모두 보여요. 느낀 감정을 여러 개 눌러도 되고, 아무 느낌이 없을 때는 가운데 회색 얼굴을 누르세요.'],
       ['이번 주 목표 정하기', '달력의 가장 왼쪽 <b>목표</b> 칸을 누르세요. 목표 리스트에서 고르고, 매일 할지 특정 요일에 할지 정하면 해당 날짜의 할 일에 나타나요. 목표 옆의 휴지통을 누르면 그 주에서 지워져요.'],
-      ['달력 읽는 법', '칸의 색과 얼굴은 그날 가장 많이 고른 감정이에요. 횟수가 같으면 마지막에 입력한 감정이 보여요. 목표 이름 앞의 동그라미는 달성하면 칠해져요. 한 주의 목표를 모두 달성하면 그 주 목표 칸에 노란 왕관이 붙어요.'],
+      ['달력 읽는 법', '칸의 색과 얼굴은 그날 가장 많이 고른 감정이에요. 횟수가 같으면 마지막에 입력한 감정이 보여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 어떤 목표인지는 왼쪽 목표 칸에서 볼 수 있어요. 한 주의 목표를 모두 달성하면 그 주 목표 칸에 노란 왕관이 붙어요.'],
       ['이동하기', '화면을 옆으로 밀거나 &lt; &gt; 를 누르면 이전·다음으로 넘어가요. 키보드 ← → 도 돼요.'],
       ['다른 해의 오늘', '날짜 화면 맨 아래에서 다른 해 같은 날의 기록을 볼 수 있어요.'],
       ['통계 보기', '감정 이름을 누르면 그때 자주 적은 낱말과 기록이 나와요. 낱말을 누르면 그 낱말이 든 기록만 보여요.'],

@@ -186,3 +186,15 @@ footer .btn { margin: 0; }
 .delrow > .item, .delrow > .entry { flex: 1; width: auto; min-width: 0; border: 0; }
 .delrow > .ib { flex: none; margin-right: -8px; color: var(--sub); }
 .delrow > .ib .ic { width: 20px; height: 20px; }
+/* 달력 위쪽 요약과 오늘 버튼 */
+.nav.cal { padding-block: 4px; }
+.sum.cal { grid-template-columns: .7fr .9fr 1.7fr auto; align-items: center; padding: 7px 10px 7px 4px; }
+.sum.cal .sume { white-space: nowrap; }
+.sum.cal .today-btn { white-space: nowrap; margin-left: 4px; }
+/* 날짜 칸의 목표 그림 */
+.gdots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding-top: 3px; }
+.gdots > span { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .7); color: #858B98; }
+.gdots .gic { width: 13px; height: 13px; stroke-width: 2.1; }
+.gdots .on { background: var(--ac-deep); color: #fff; }
+@media (min-width: 640px) { .gdots { gap: 4px; } .gdots > span { width: 24px; height: 24px; } .gdots .gic { width: 17px; height: 17px; } }
+@media (max-width: 359px) { .cell { padding-inline: 1px; } .gdots { gap: 1px; } .gdots > span { width: 17px; height: 17px; } }
