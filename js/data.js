@@ -271,17 +271,17 @@ function emotionStats(list) {
 }
 const zoneCounts = list => { const z = {}; emotionStats(list).forEach(s => z[s.emo.zone] = (z[s.emo.zone] || 0) + s.n); return z; };
 
-// 목표 달성: 아직 오지 않은 날은 계산에서 뺍니다. done = 달성한 횟수, ok = 목표 횟수를 넘지 않게 센 것
+// 목표 달성: 그 기간에 정한 목표를 아직 오지 않은 날까지 모두 셉니다(이틀 정했으면 목표 2회). done = 달성한 횟수, ok = 목표 횟수를 넘지 않게 센 것
 // '주 몇 번' 목표는 그 주가 시작한 날이 든 기간에 한 주치를 셉니다. 하루만 볼 때는 한 날에만 셉니다.
 function goalStats(from, to) {
-  const m = new Map(), end = to < today() ? to : today();
+  const m = new Map();
   const add = (p, total, done) => {
     const s = m.get(p.goal) || m.set(p.goal, { goal: goal(p.goal), total: 0, done: 0, ok: 0 }).get(p.goal);
     s.total += total; s.done += done; s.ok += Math.min(done, total);
   };
-  if (from <= end) for (let w = weekStart(from); w <= end; w = addDays(w, 7)) for (const p of plansOf(w)) {
+  for (let w = weekStart(from); w <= to; w = addDays(w, 7)) for (const p of plansOf(w)) {
     if (p.n) { if (from === to) { if (isDone(p.id, from)) add(p, 1, 1); } else if (w >= from) add(p, p.n, timesDone(p)); continue; }
-    for (const i of p.days) { const d = addDays(w, i); if (d >= from && d <= end) add(p, 1, isDone(p.id, d) ? 1 : 0); }
+    for (const i of p.days) { const d = addDays(w, i); if (d >= from && d <= to) add(p, 1, isDone(p.id, d) ? 1 : 0); }
   }
   return [...m.values()].sort((a, b) => byOrder({ o: 0, ...a.goal }, { o: 0, ...b.goal }));
 }

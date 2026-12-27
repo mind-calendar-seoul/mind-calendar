@@ -117,8 +117,12 @@ time { min-width: 56px; white-space: nowrap; font-size: 13px; color: var(--sub);
 .tip { font-size: 13px; color: var(--sub); text-align: center; min-height: 22px; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin-top: 8px; justify-content: center; } .legend i, .sw { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; }
 .bar { display: flex; align-items: center; gap: 9px; width: 100%; padding: 5px 0; min-height: 44px; }
-.bn { width: 96px; font-size: 14px; } .track { flex: 1; height: 14px; } .plan { display: block; height: 100%; background: #E9ECF1; border-radius: 0 4px 4px 0; } .plan i { background: var(--ac); }
-.track i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; } .bar > b { min-width: 58px; text-align: right; font-size: 14px; } .bar > b small { display: block; line-height: 1.2; }
+.bn { width: 96px; font-size: 14px; } .track { flex: 1; height: 14px; }
+.track i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; } .bar > b { min-width: 58px; text-align: right; font-size: 14px; }
+/* 목표 달성 횟수: 한 칸이 한 번 */
+.grow-row { padding: 9px 0; } .gh { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+.gcells { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .gcells i { width: 20px; height: 20px; border-radius: 6px; background: #F1F3F6; border: 1.5px solid #CDD2DB; } .gcells .on { background: var(--ac); border-color: var(--ac); }
+.gline { display: block; height: 14px; margin-top: 6px; border-radius: 6px; background: #E9ECF1; overflow: hidden; } .gline i { display: block; height: 100%; background: var(--ac); }
 .detail { background: color-mix(in srgb, var(--c) 20%, #fff); border-radius: 10px; padding: 12px; margin: 2px 0 10px; }
 .kw { background: #fff; padding: 5px 11px; border-radius: 20px; font-size: 14px; border: 1px solid color-mix(in srgb, var(--c) 80%, #888); } .kw small { margin-left: 4px; }
 .kw[aria-pressed=true] { background: var(--ink); color: #fff; } .kw[aria-pressed=true] small { color: #fff; }

@@ -119,7 +119,7 @@ const ampmText = t => `<b>${clockText(t)}</b> <span>오전/오후 바꾸기</spa
 
 /* ---------- 통계 탭 ---------- */
 function statPage() {
-  const s = S.stat, [from, to] = rangeOf(s.kind, s.date), list = entriesIn(from, to), es = emotionStats(list), gs = goalStats(from, to), z = zoneCounts(list), most = Math.max(1, ...gs.map(g => g.total));
+  const s = S.stat, [from, to] = rangeOf(s.kind, s.date), list = entriesIn(from, to), es = emotionStats(list), gs = goalStats(from, to), z = zoneCounts(list);
   const label = s.kind === 'year' ? s.date.slice(0, 4) + '년' : s.kind === 'month' ? `${s.date.slice(0, 4)}년 ${+s.date.slice(5, 7)}월` : labelWeek(s.date);
   const sum = es.reduce((a, e) => a + e.n, 0), max = es[0]?.n || 1;
   return `<header class="top"><span></span><h1>통계</h1><span></span></header>
@@ -129,8 +129,13 @@ function statPage() {
     ${sum ? `<section class="card"><h3>내 감정</h3><p class="hint">감정을 누르면 그때 있었던 일을 볼 수 있어요.</p>${es.map(({ emo: e, n }) => `
       <button class="bar" data-act="statOpen" data-id="${e.id}" aria-expanded="${s.open === e.id}">${emoFace(e, 32)}<span class="bn">${esc(e.name)}</span><span class="track"><i style="width:${n / max * 100}%;background:${safeColor(e.color)}"></i></span><b>${n}회</b></button>
       ${s.open === e.id ? statDetail(e, list.filter(x => x.emos.includes(e.id))) : ''}`).join('')}</section>` : ''}
-    <section class="card"><h3>목표 달성 횟수</h3>${gs.length ? `<p class="hint">칠해진 막대는 달성한 횟수, 옅은 막대는 목표로 정한 횟수예요.${from <= today() && to > today() ? ' 오늘까지만 세었어요.' : ''}</p>` + gs.map(({ goal: g, total, done }) => `
-      <div class="bar"><span class="gi">${goalSvg(g.icon)}</span><span class="bn">${esc(g.name)}</span><span class="track"><span class="plan" style="width:${total / most * 100}%"><i style="width:${Math.min(1, done / total) * 100}%"></i></span></span><b>${done}회<small>목표 ${total}회</small></b></div>`).join('') : '<p class="empty">이 기간에는 확인할 목표가 없어요.</p>'}</section>${sleepHidden() ? '' : `<section class="card"><h3>기상 · 취침 시간</h3>${timeChart('wake', from, to, s.kind)}${timeChart('bed', from, to, s.kind)}</section>`}</div>`;
+    <section class="card"><h3>목표 달성 횟수</h3>${gs.length ? `<p class="hint">한 칸이 한 번이에요. 달성하면 칸이 칠해져요.${gs.some(g => Math.max(g.total, g.done) > 62) ? ' 횟수가 많으면 막대로 보여요.' : ''}${to > today() ? ' 앞으로 남은 목표도 들어 있어요.' : ''}</p>` + gs.map(goalRow).join('') : '<p class="empty">이 기간에는 확인할 목표가 없어요.</p>'}</section>${sleepHidden() ? '' : `<section class="card"><h3>기상 · 취침 시간</h3>${timeChart('wake', from, to, s.kind)}${timeChart('bed', from, to, s.kind)}</section>`}</div>`;
+}
+// 목표 한 줄: 횟수만큼 칸을 두고 달성한 만큼 칠합니다. 칸이 너무 많은 때(연간 등)는 막대로 보여 줍니다.
+function goalRow({ goal: g, total, done }) {
+  const n = Math.max(total, done);
+  return `<div class="grow-row"><div class="gh"><span class="gi">${goalSvg(g.icon)}</span><span class="grow">${esc(g.name)}</span><b>${done}/${total}회</b></div>
+    ${n > 62 ? `<span class="gline"><i style="width:${done / n * 100}%"></i></span>` : `<span class="gcells" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</span>`}</div>`;
 }
 // 시각 그래프. 위로 갈수록 늦은 시각이고, 점선은 평균입니다. 연간은 달마다의 평균을 보여 줍니다.
 function timeChart(k, from, to, kind) {
