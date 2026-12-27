@@ -112,7 +112,8 @@ function cleanItem(r) {
     if (!deleted && !validDate(d.date)) return null;
     data = deleted ? {} : {
       date: d.date, time: /^\d{2}:\d{2}$/.test(d.time) ? d.time : '00:00', text: str(d.text, 5000),
-      emos: Array.isArray(d.emos) ? [...new Set(d.emos.filter(x => typeof x === 'string'))].slice(0, 50) : [], c: num(d.c),
+      emos: Array.isArray(d.emos) ? [...new Set(d.emos.filter(x => typeof x === 'string'))].slice(0, 50) : [],
+      acts: Array.isArray(d.acts) ? [...new Set(d.acts.filter(x => typeof x === 'string' && /^\w{1,20}$/.test(x)))].slice(0, 30) : [], c: num(d.c),   // acts는 행동 아이콘(ACTS)
     };
   } else if (r.kind === 'plan') {
     // rep가 있으면 반복 목표(rules.js), 없으면 한 주의 목표. n은 요일 없이 '주 몇 번'
@@ -143,7 +144,7 @@ const Store = {
     this.acct = acct;
     await this.reload();
     // 예전 버전이 모르는 내용을 빼고 저장했을 수 있어, 형식이 바뀌면 서버에서 처음부터 한 번 다시 받습니다.
-    if (await this.meta('fmt') !== 2) { await this.setMeta('cursor', null); await this.setMeta('fmt', 2); }
+    if (await this.meta('fmt') !== 3) { await this.setMeta('cursor', null); await this.setMeta('fmt', 3); }
   },
   async reload() {
     const db = this.db;
@@ -315,13 +316,13 @@ const hasKeyword = (e, w) => { const s = entryWords(e.text); return s.has(w) || 
 /* ---------- 백업 ---------- */
 function makeBackup() {
   const items = [...Store.items.values()].filter(i => i.u > 0).map(({ id, kind, data, u, deleted }) => ({ id, kind, data, u, deleted }));
-  return { app: 'mind-calendar', version: 2, exportedAt: new Date().toISOString(), items };
+  return { app: 'mind-calendar', version: 3, exportedAt: new Date().toISOString(), items };
 }
 function readBackup(text) {
   let j;
   try { j = JSON.parse(text); } catch { throw new Error('백업 파일을 읽을 수 없어요. 파일이 손상되었거나 다른 형식이에요.'); }
   if (j?.app !== 'mind-calendar' || !Array.isArray(j.items)) throw new Error('마음 캘린더 백업 파일이 아니에요.');
-  if (j.version > 2) throw new Error('더 새로운 버전의 앱에서 만든 백업이에요. 앱을 업데이트해 주세요.');
+  if (j.version > 3) throw new Error('더 새로운 버전의 앱에서 만든 백업이에요. 앱을 업데이트해 주세요.');
   const items = j.items.map(cleanItem);
   return { exportedAt: j.exportedAt, items: items.filter(Boolean), bad: items.filter(i => !i).length };
 }

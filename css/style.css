@@ -249,3 +249,7 @@ input[type=date] { min-height: 46px; }
 .guide .hint { padding: 2px 0 0 33px; }
 .pages { display: flex; gap: 6px; align-items: center; flex: none; padding: 0 6px; } .pages i { width: 7px; height: 7px; border-radius: 50%; background: #CDD2DB; } .pages .on { background: var(--ac-deep); }
 .page .panel > footer { background: #fff; }
+/* 행동 아이콘 */
+.acts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; } .acts button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 5px; border-radius: 12px; border: 2px solid transparent; background: #F1F3F6; font-size: 12px; }
+.acts button[aria-pressed=true] { background: var(--ac-soft); border-color: var(--ac); font-weight: 700; } .acts .gic { width: 26px; height: 26px; }
+.act { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 7px; border-radius: 20px; background: #F1F3F6; font-size: 13px; } .act .gic { width: 18px; height: 18px; }

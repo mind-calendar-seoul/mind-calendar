@@ -100,11 +100,11 @@ function dayContent(d) {
       : '<p class="empty">정해 둔 목표가 없어요. 목표 추가를 눌러 정해 보세요.</p>'}
     <button class="txt sub" data-act="week" data-date="${d}">이 주의 목표 모두 보기</button></section>${sleepCard(d)}
     <section class="card"><h3>나의 행동과 감정</h3>
-    ${es.map(e => `<div class="delrow"><button class="entry" data-act="entryEdit" data-id="${e.id}"><time>${hourText(e.time)}</time><span class="grow">${e.text ? `<span class="body">${esc(e.text)}</span>` : ''}<span class="chips">${emoChips(e.emos)}</span></span></button>${ib('entryDel', 'trash', `${hourText(e.time)} 기록 삭제`, `data-id="${e.id}"`)}</div>`).join('') || '<p class="empty">아직 기록이 없어요. 지금 어떤 일이 있었나요?</p>'}
+    ${es.map(e => `<div class="delrow"><button class="entry" data-act="entryEdit" data-id="${e.id}"><time>${hourText(e.time)}</time><span class="grow">${e.text ? `<span class="body">${esc(e.text)}</span>` : ''}<span class="chips">${actChips(e)}${emoChips(e.emos)}</span></span></button>${ib('entryDel', 'trash', `${hourText(e.time)} 기록 삭제`, `data-id="${e.id}"`)}</div>`).join('') || '<p class="empty">아직 기록이 없어요. 지금 어떤 일이 있었나요?</p>'}
     <button class="addline" data-act="newEntry" data-date="${d}">${icon('plus')} 기록 추가</button></section>
     <section class="card"><h3>다른 해의 ${+d.slice(5, 7)}월 ${+d.slice(8)}일</h3>
     ${past.map(p => { const m = mainEmotion(p); return `<div class="year"><div class="yh">${m ? emoFace(m, 30) : ''}<b>${p.slice(0, 4)}년</b><small>${DOW[dow(p)]}요일${m ? ' · ' + esc(m.name) : ''}</small></div>
-      ${entriesOf(p).map(e => `<div class="old"><time>${hourText(e.time)}</time><div class="grow">${e.text ? `<div class="body">${esc(e.text)}</div>` : ''}<div class="chips">${emoChips(e.emos)}</div></div></div>`).join('')}</div>`; }).join('') || '<p class="empty">해가 바뀌면 같은 날의 내가 여기에 나타나요.</p>'}</section>`;
+      ${entriesOf(p).map(e => `<div class="old"><time>${hourText(e.time)}</time><div class="grow">${e.text ? `<div class="body">${esc(e.text)}</div>` : ''}<div class="chips">${actChips(e)}${emoChips(e.emos)}</div></div></div>`).join('')}</div>`; }).join('') || '<p class="empty">해가 바뀌면 같은 날의 내가 여기에 나타나요.</p>'}</section>`;
 }
 
 // 기상·취침 시각. 숫자만 적으면 되고, 휴대폰에서는 숫자 자판이 뜹니다.
@@ -168,7 +168,7 @@ function periods(from, to, kind) {
 function statDetail(e, list) {
   const w = S.stat.word, ks = keywords(list), show = (w ? list.filter(x => hasKeyword(x, w)) : list).slice().reverse();
   return `<div class="detail" style="--c:${safeColor(e.color)}">${ks.length ? `<div class="chips">${ks.map(([k, n]) => `<button class="kw" aria-pressed="${k === w}" data-act="statWord" data-v="${esc(k)}">${esc(k)}<small>${n}</small></button>`).join('')}</div>` : ''}
-    ${show.slice(0, 30).map(x => `<button class="hit" data-act="day" data-date="${x.date}"><small>${labelFull(x.date)} ${hourText(x.time)}</small><span>${esc(x.text) || '(내용 없음)'}</span></button>`).join('')}${show.length > 30 ? `<p class="hint">최근 30개만 보여요. 전체 ${show.length}개</p>` : ''}</div>`;
+    ${show.slice(0, 30).map(x => `<button class="hit" data-act="day" data-date="${x.date}"><small>${labelFull(x.date)} ${hourText(x.time)}</small><span>${esc(x.text) || actsOf(x).map(k => ACTS[k][0]).join(', ') || '(내용 없음)'}</span></button>`).join('')}${show.length > 30 ? `<p class="hint">최근 30개만 보여요. 전체 ${show.length}개</p>` : ''}</div>`;
 }
 function trend(from, to, kind) {
   const cols = periods(from, to, kind);
@@ -196,7 +196,7 @@ function morePage() {
 // marks: [그림 위 번호의 가로 %, 세로 %, 설명]. 화면이 바뀌면 그림을 다시 캡처합니다(크기 750x1120).
 const GUIDE = [
   { t: '달력에서 한 달의 마음 보기', marks: [[35, 57, '<b>날짜</b>를 누르면 그날의 기록과 목표가 열려요.'], [96, 51, '왼쪽 얼굴은 <b>많이 느낀 감정</b>, 오른쪽은 <b>마지막 감정</b>이에요.'], [12, 78.4, '아래 그림은 <b>목표</b>예요. 그날 모두 달성하면 왕관이 붙어요.']] },
-  { t: '행동과 감정 기록하기', marks: [[58, 14, '<b>+</b>를 누르면 시간은 자동으로 들어가요.'], [89, 31, '있었던 일을 짧게 적어요.'], [50, 66, '느낀 <b>감정</b>을 골라요. 여러 개도 괜찮아요.']] },
+  { t: '행동과 감정 기록하기', marks: [[58, 14, '<b>+</b>를 누르면 시간은 자동으로 들어가요.'], [94, 26, '한 일을 <b>눌러서</b> 골라요. 글은 쓰고 싶을 때만 적어요.'], [50, 85, '느낀 <b>감정</b>을 골라요. 여러 개도 괜찮아요.']] },
   { t: '목표 정하기', marks: [[95, 18, '날짜를 열고 <b>목표 추가</b>를 누른 뒤 목표를 골라요.'], [35, 70, '오늘만, 요일마다, 몇 번, 이 주 내내 중에서 골라요.'], [59, 85, '계속할 목표는 <b>매주</b>, 매월 등으로 반복해요.']] },
   { t: '통계로 돌아보기', marks: [[86, 22, '감정이 어떻게 흘러갔는지 색으로 보여요.'], [40, 84, '<b>감정</b>을 누르면 그때 있었던 일을 볼 수 있어요.']], tail: '아래로 내리면 목표 달성 횟수와 수면 시간도 있어요.' },
   { t: '내게 맞게 바꾸기', marks: [[78, 43, '감정과 목표의 이름, 그림을 바꿔요.'], [78, 68, '반복하는 목표를 한곳에서 관리해요.'], [78, 80, '기상·취침 칸을 보이거나 숨겨요.']], tail: '이 사용법은 <b>사용 도움말</b>에서 다시 볼 수 있어요.' },
@@ -248,7 +248,8 @@ const V = {
   entry: {
     title: o => `${labelDate(o.date)} 기록`,
     body: o => `<div class="timeline"><label for="etime">기록 시간</label><select id="etime" data-bind="time">${Array.from({ length: 24 }, (_, h) => pad(h) + ':00').map(t => `<option value="${t}" ${t === o.time ? 'selected' : ''}>${hourText(t)}</option>`).join('')}</select></div>
-      <label class="lab" for="etext">어떤 상황이었고, 무엇을 했나요?</label><textarea id="etext" data-bind="text" rows="4" maxlength="5000" placeholder="예: 친구와 산책하면서 이야기를 나눴다">${esc(o.text)}</textarea>
+      <p class="lab">무엇을 했나요? <small>여러 개 고를 수 있어요</small></p><div class="acts">${Object.keys(ACTS).map(k => `<button data-act="actPick" data-id="${k}" aria-pressed="${o.acts.includes(k)}">${actSvg(k)}<span>${ACTS[k][0]}</span></button>`).join('')}</div>
+      <label class="lab" for="etext">어떤 상황이었나요? <small>쓰고 싶을 때만 적어요</small></label><textarea id="etext" data-bind="text" rows="2" maxlength="5000" placeholder="예: 친구와 산책하면서 이야기를 나눴다">${esc(o.text)}</textarea>
       <p class="lab">어떤 감정이었나요? <small>여러 개 고를 수 있어요</small></p>${o.emos.length ? `<div class="chips picked">${o.emos.map(emo).filter(Boolean).map(e => `<button class="echip" style="--c:${safeColor(e.color)}" data-act="emoPick" data-id="${e.id}" aria-label="${esc(e.name)} 빼기">${emoFace(e, 22)}${esc(e.name)}${icon('x')}</button>`).join('')}</div>` : ''}
       ${emoBoard(o)}`,
     foot: o => `${o.id ? '<button class="btn del" data-act="entryDel">삭제</button>' : ''}<button class="btn" data-act="entrySave">저장</button>`,
@@ -295,7 +296,7 @@ const V = {
   help: {
     page: true, title: () => '사용 도움말',
     body: () => '<section class="card"><h3>그림으로 보기</h3><p>화면 그림을 넘기면서 5쪽으로 볼 수 있어요.</p><button class="btn" data-act="guide">그림 사용법 열기</button></section>' + [
-      ['하루 기록하기', '달력에서 날짜를 누르고 <b>기록 추가</b>를 누르세요. 시간은 자동으로 적히고, 상황과 감정을 남길 수 있어요. 감정은 여러 개 골라도 돼요. 적은 기록을 누르면 고칠 수 있고, 옆의 휴지통을 누르면 지울 수 있어요.'],
+      ['하루 기록하기', '달력에서 날짜를 누르고 <b>기록 추가</b>를 누르세요. 시간은 자동으로 적혀요. 무엇을 했는지와 감정은 눌러서 고르고, 글은 쓰고 싶을 때만 적으면 돼요. 감정은 여러 개 골라도 돼요. 적은 기록을 누르면 고칠 수 있고, 옆의 휴지통을 누르면 지울 수 있어요.'],
       ['감정 고르기', '네 가지 색으로 나뉜 감정이 한 화면에 모두 보여요. 느낀 감정을 여러 개 눌러도 되고, 아무 느낌이 없을 때는 가운데 회색 얼굴을 누르세요.'],
       ['목표 정하기', '날짜를 열고 <b>목표 추가</b>를 누르세요. 처음에는 그날만으로 되어 있고, 특정 요일, 요일 상관없이 몇 번, 이 주 내내로 바꿀 수 있어요. 매주 계속하게 할 수도 있어요. 목표 옆의 연필을 누르면 바꾸거나 지울 수 있어요.'],
       ['목표 반복하기', '<b>더보기 → 목표 반복 관리</b>에서 매월 정한 날짜, 말일, 주중, 주말, 2주·4주마다, 몇 달마다처럼 되풀이할 목표를 정해 두세요. 규칙을 바꾸거나 멈춰도 지난 기록은 남아요.'],
@@ -515,15 +516,16 @@ const A = {
     b.previousElementSibling.querySelector('input').value = n; b.innerHTML = ampmText(n);
   },
   async sleepShow() { await Store.put('check', 'set_hide_sleep', { done: !sleepHidden() }); refresh(); $('[data-act=sleepShow]', top_()?.el)?.focus({ preventScroll: true }); },
-  newEntry(b) { open('entry', { date: b.dataset.date, time: nowTime(), text: '', emos: [] }); },
-  entryEdit(b) { const e = Store.live('entry').find(x => x.id === b.dataset.id); if (e) open('entry', { ...e, time: toHour(e.time), emos: [...e.emos] }); },
+  newEntry(b) { open('entry', { date: b.dataset.date, time: nowTime(), text: '', emos: [], acts: [] }); },
+  entryEdit(b) { const e = Store.live('entry').find(x => x.id === b.dataset.id); if (e) open('entry', { ...e, time: toHour(e.time), emos: [...e.emos], acts: [...(e.acts || [])] }); },
+  actPick(b) { const o = top_(), id = b.dataset.id; o.acts = o.acts.includes(id) ? o.acts.filter(x => x !== id) : [...o.acts, id]; touch(o); },
   emoPick(b) { const o = top_(), id = b.dataset.id; o.emos = o.emos.includes(id) ? o.emos.filter(x => x !== id) : [...o.emos, id]; touch(o); },
   async entrySave() {
     const o = top_();
-    if (!o.text.trim() && !o.emos.length) return toast('상황을 적거나 감정을 골라 주세요.');
+    if (!o.text.trim() && !o.emos.length && !o.acts.length) return toast('행동이나 감정을 고르거나 상황을 적어 주세요.');
     if (o.saving) return;
     o.saving = true;
-    try { await Store.put('entry', o.id || uid('en'), { date: o.date, time: o.time || nowTime(), text: o.text.trim(), emos: o.emos, c: o.c || Date.now() }); } catch { o.saving = false; return; }
+    try { await Store.put('entry', o.id || uid('en'), { date: o.date, time: o.time || nowTime(), text: o.text.trim(), emos: o.emos, acts: o.acts, c: o.c || Date.now() }); } catch { o.saving = false; return; }
     navigator.storage?.persist?.().catch(() => {});
     close(o);
   },

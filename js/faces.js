@@ -124,3 +124,21 @@ const HIDDEN_GOAL_ICONS = ['drop', 'yoga'];
 const OLD_GOAL_ICONS = { '☀️': 'sun', '🌙': 'moon', '📚': 'book', '📖': 'book', '🏃': 'run', '🛋️': 'sofa', '🎬': 'film', '💧': 'drop', '🥗': 'bowl', '💊': 'pill', '🧘': 'yoga', '🧹': 'broom', '✍️': 'pen', '🎨': 'palette', '🎵': 'music', '🌿': 'leaf', '💰': 'coin' };
 const goalKey = k => Object.hasOwn(GOAL_ICONS, k) ? k : OLD_GOAL_ICONS[k] || 'flag';
 const goalSvg = k => `<svg class="gic" viewBox="0 0 24 24" aria-hidden="true">${GOAL_ICONS[goalKey(k)]}</svg>`;
+
+/* ---------- 행동 아이콘 (기록 창에서 눌러서 고름) ---------- */
+// 저장되는 것은 앞의 영어 이름입니다. 지난 기록이 가리키므로 바꾸거나 지우지 않습니다.
+const ACTS = {
+  work: ['일', '<rect x="3.500" y="7.500" width="17" height="12" rx="2"/><path d="M9 7.500V6a1.500 1.500 0 0 1 1.500-1.500h3A1.500 1.500 0 0 1 15 6v1.500M3.500 12.500q8.500 3.500 17 0M12 13v2"/>'],
+  study: ['공부', GOAL_ICONS.book],
+  exercise: ['운동', '<path d="M8.500 12h7M6 7.500h2.500v9H6zM15.500 7.500H18v9h-2.500zM3.500 9.500H6v5H3.500zM18 9.500h2.500v5H18z"/>'],
+  walk: ['산책', '<circle cx="13" cy="4.500" r="1.800"/><path d="M12.500 8.500l-1 5.500 3 2.500 1 4M11.500 14l-1 3L8 20.500M12.500 8.500L9 10.500l-.5 3M12.500 8.500l2 3 2.500 1"/>'],
+  meal: ['식사', '<path d="M7 3.500v17M4.500 3.500V8Q4.500 10.500 7 10.500T9.500 8V3.500M17 20.500v-17q-3.500 2-3.500 7 0 2.500 3.500 2.500"/>'],
+  friend: ['친구', GOAL_ICONS.friends],
+  family: ['가족', '<path d="M3.500 11.500L12 4l8.500 7.500M5.500 10v10h13V10M12 17.500c-5-3-3-6.500 0-4.500 3-2 5 1.500 0 4.500z"/>'],
+  rest: ['휴식', GOAL_ICONS.sofa],
+  hobby: ['취미', GOAL_ICONS.palette],
+  chore: ['집안일', GOAL_ICONS.broom],
+};
+const actsOf = e => (e.acts || []).filter(k => Object.hasOwn(ACTS, k));
+const actSvg = k => `<svg class="gic" viewBox="0 0 24 24" aria-hidden="true">${ACTS[k][1]}</svg>`;
+const actChips = e => actsOf(e).map(k => `<span class="act">${actSvg(k)}${ACTS[k][0]}</span>`).join('');
