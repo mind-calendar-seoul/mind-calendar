@@ -120,8 +120,16 @@ function sleepMin(k, date) {
   const m = +t.slice(0, 2) * 60 + +t.slice(3);
   return k === 'bed' && m < 720 ? m + 1440 : m;
 }
-function sleepAvg(k, from, to) {
-  let sum = 0, n = 0;
-  for (let d = from, end = to < today() ? to : today(); d <= end; d = addDays(d, 1)) { const m = sleepMin(k, d); if (m !== null) { sum += m; n++; } }
-  return n ? { avg: sum / n, n } : null;
+// 하룻밤 = 전날 밤의 취침 ~ 그날 아침의 기상. 아침 날짜로 묶습니다. 시각은 전날 0시부터 센 분이라 wake - bed가 수면 시간입니다.
+function nightOf(date) {
+  const bed = sleepMin('bed', addDays(date, -1)), w = sleepMin('wake', date), wake = w === null ? null : w + 1440;
+  return { bed, wake, span: bed !== null && wake !== null && wake > bed ? wake - bed : null };
 }
+// 기간의 평균. 오늘 밤의 취침은 내일 칸에 들어가므로 내일까지 셉니다.
+function sleepStats(from, to) {
+  const sum = { bed: 0, wake: 0, span: 0 }, n = { bed: 0, wake: 0, span: 0 }, last = addDays(today(), 1);
+  for (let d = from; d <= to && d <= last; d = addDays(d, 1)) { const x = nightOf(d); for (const k in sum) if (x[k] !== null) { sum[k] += x[k]; n[k]++; } }
+  const avg = k => n[k] ? sum[k] / n[k] : null;
+  return { bed: avg('bed'), wake: avg('wake'), span: avg('span'), n };
+}
+const spanText = m => { m = Math.round(m); return [Math.floor(m / 60) ? `${Math.floor(m / 60)}시간` : '', m % 60 ? `${m % 60}분` : ''].filter(Boolean).join(' '); };

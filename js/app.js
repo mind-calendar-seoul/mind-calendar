@@ -113,7 +113,7 @@ function sleepCard(d) {
   return `<section class="card"><h3>기상 · 취침</h3><div class="sleep">${Object.keys(SLEEP).map(k => {
     const t = sleepAt(k, d);
     return `<div><label>${SLEEP[k][1]} 시간<input data-sleep="${k}" data-date="${d}" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="5" placeholder="${k === 'wake' ? '0630' : '2330'}" value="${t}"></label><button class="ampm" data-act="ampm" data-v="${k}" data-date="${d}" ${t ? '' : 'hidden'}>${t ? ampmText(t) : ''}</button></div>`;
-  }).join('')}</div><p class="hint">숫자만 적어도 돼요. 0630은 오전 6시 30분, 2330은 오후 11시 30분이에요.</p></section>`;
+  }).join('')}</div><p class="hint">숫자만 적어도 돼요. 0630은 오전 6시 30분, 2330은 오후 11시 30분이에요. 취침에는 이날 밤에 잠든 시각을 적어요.</p></section>`;
 }
 const ampmText = t => `<b>${clockText(t)}</b> <span>오전/오후 바꾸기</span>`;
 
@@ -129,7 +129,7 @@ function statPage() {
     ${sum ? `<section class="card"><h3>내 감정</h3><p class="hint">감정을 누르면 그때 있었던 일을 볼 수 있어요.</p>${es.map(({ emo: e, n }) => `
       <button class="bar" data-act="statOpen" data-id="${e.id}" aria-expanded="${s.open === e.id}">${emoFace(e, 32)}<span class="bn">${esc(e.name)}</span><span class="track"><i style="width:${n / max * 100}%;background:${safeColor(e.color)}"></i></span><b>${n}회</b></button>
       ${s.open === e.id ? statDetail(e, list.filter(x => x.emos.includes(e.id))) : ''}`).join('')}</section>` : ''}
-    <section class="card"><h3>목표 달성 횟수</h3>${gs.length ? `<p class="hint">한 칸이 한 번이에요. 달성하면 칸이 칠해져요.${gs.some(g => Math.max(g.total, g.done) > 62) ? ' 횟수가 많으면 막대로 보여요.' : ''}${to > today() ? ' 앞으로 남은 목표도 들어 있어요.' : ''}</p>` + gs.map(goalRow).join('') : '<p class="empty">이 기간에는 확인할 목표가 없어요.</p>'}</section>${sleepHidden() ? '' : `<section class="card"><h3>기상 · 취침 시간</h3>${timeChart('wake', from, to, s.kind)}${timeChart('bed', from, to, s.kind)}</section>`}</div>`;
+    <section class="card"><h3>목표 달성 횟수</h3>${gs.length ? `<p class="hint">한 칸이 한 번이에요. 달성하면 칸이 칠해져요.${gs.some(g => Math.max(g.total, g.done) > 62) ? ' 횟수가 많으면 막대로 보여요.' : ''}${to > today() ? ' 앞으로 남은 목표도 들어 있어요.' : ''}</p>` + gs.map(goalRow).join('') : '<p class="empty">이 기간에는 확인할 목표가 없어요.</p>'}</section>${sleepHidden() ? '' : `<section class="card"><h3>수면 시간</h3>${sleepChart(from, to, s.kind)}</section>`}</div>`;
 }
 // 목표 한 줄: 막대 길이는 늘 같고, 횟수만큼 똑같이 나눈 칸을 달성한 만큼 칠합니다. 너무 많으면(연간 등) 나누지 않은 막대로 보여 줍니다.
 function goalRow({ goal: g, total, done }) {
@@ -137,22 +137,26 @@ function goalRow({ goal: g, total, done }) {
   return `<div class="grow-row"><div class="gh"><span class="gi">${goalSvg(g.icon)}</span><span class="grow">${esc(g.name)}</span><b>${done}/${total}회</b></div>
     ${n > 62 ? `<span class="gline"><i style="width:${done / n * 100}%"></i></span>` : `<span class="gcells${n > 31 ? ' many' : ''}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</span>`}</div>`;
 }
-// 시각 그래프. 위로 갈수록 늦은 시각이고, 점선은 평균입니다. 연간은 달마다의 평균을 보여 줍니다.
-function timeChart(k, from, to, kind) {
-  const name = SLEEP[k][1], all = sleepAvg(k, from, to);
-  if (!all) return `<div class="tchart"><div class="th"><b>평균 ${name}</b><span>-</span></div><p class="empty">이 기간에 적은 ${name} 시간이 없어요.</p></div>`;
-  const pts = periods(from, to, kind).map(([a, b, l, t]) => { const v = sleepAvg(k, a, b); return { v: v && v.avg, l, say: `${t} · ` + (v ? (kind === 'year' ? `평균 ${minText(v.avg)} (${v.n}일)` : minText(v.avg)) : '기록 없음') }; });
-  const vs = pts.filter(p => p.v !== null).map(p => p.v);
-  let lo = Math.floor((Math.min(...vs) - 10) / 60) * 60, hi = Math.ceil((Math.max(...vs) + 10) / 60) * 60;
-  if (hi - lo < 120) hi += 60;
-  const y = v => (hi - v) / (hi - lo) * 100, x = i => (i + .5) / pts.length * 100, mid = (lo + hi) / 2;
-  let path = '', on = false;
-  pts.forEach((p, i) => { if (p.v === null) { on = false; return; } path += `${on ? 'L' : 'M'}${x(i).toFixed(2)} ${y(p.v).toFixed(2)}`; on = true; });
-  return `<div class="tchart ${k}"><div class="th"><b>평균 ${name}</b><span>${minText(all.avg)}</span><small>${all.n}일 기록</small></div>
-    <div class="tbox"><div class="ty">${[hi, mid, lo].map(v => `<small style="top:${y(v)}%">${minText((v + 1440) % 1440).replace(':00', '시')}</small>`).join('')}</div>
-    <div class="tp"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="M0 0H100M0 50H100M0 100H100"/><path class="a" d="M0 ${y(all.avg).toFixed(2)}H100"/><path class="l" d="${path}"/></svg>
-    ${pts.map((p, i) => `<button data-act="tip" data-tip="${p.say}" aria-label="${p.say}" style="left:${i / pts.length * 100}%;width:${100 / pts.length}%">${p.v === null ? '' : `<i style="top:${y(p.v)}%"></i>`}<small>${p.l}</small></button>`).join('')}</div></div>
-    <p class="tip">점을 누르면 자세히 보여요. 점선은 평균이에요.</p></div>`;
+// 수면 그래프. 막대의 위 끝이 취침, 아래 끝이 기상이라 길이가 수면 시간입니다. 점선은 평균, 연간은 달마다의 평균입니다.
+function sleepChart(from, to, kind) {
+  const all = sleepStats(from, to), year = kind === 'year';
+  if (all.bed === null && all.wake === null) return '<p class="empty">이 기간에 적은 기상·취침 시간이 없어요.</p>';
+  const pts = periods(from, to, kind).map(([a, b, l, t]) => {
+    const x = sleepStats(a, b), at = (k, name) => `${name} ${x[k] === null ? '기록 없음' : minText(x[k])}`;
+    return { ...x, l, say: `${t}${year ? ' 평균' : ''} · ` + (x.bed === null && x.wake === null ? '기록 없음' : `${at('bed', '취침')} → ${at('wake', '기상')}${x.span === null ? '' : ` · 수면 ${spanText(x.span)}`}`) };
+  });
+  const vs = pts.flatMap(p => [p.bed, p.wake]).filter(v => v !== null), min = Math.min(...vs), max = Math.max(...vs);
+  const step = [60, 120, 180, 240, 360].find(s => (Math.ceil((max + 10) / s) - Math.floor((min - 10) / s)) <= 5) || 480;
+  const lo = Math.floor((min - 10) / step) * step, hi = Math.ceil((max + 10) / step) * step, y = v => ((v - lo) / (hi - lo) * 100).toFixed(2);
+  const ticks = Array.from({ length: (hi - lo) / step + 1 }, (_, i) => lo + i * step);
+  const line = k => all[k] === null ? '' : `<path class="a ${k}" d="M0 ${y(all[k])}H100"/>`;
+  const head = (k, name, v) => `<div class="${k}"><span>${name}</span><b>${v}</b></div>`;
+  return `<div class="tchart"><div class="th">${head('bed', '평균 취침', all.bed === null ? '-' : minText(all.bed))}${head('wake', '평균 기상', all.wake === null ? '-' : minText(all.wake))}${head('span', '평균 수면', all.span === null ? '-' : spanText(all.span))}</div>
+    <div class="tbox"><div class="ty">${ticks.map(v => `<small style="top:${y(v)}%">${minText((v + 2880) % 1440).replace(':00', '시')}</small>`).join('')}</div>
+    <div class="tp"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="${ticks.map(v => `M0 ${y(v)}H100`).join('')}"/></svg>
+    ${pts.map((p, i) => `<button data-act="tip" data-tip="${p.say}" aria-label="${p.say}" style="left:${i / pts.length * 100}%;width:${100 / pts.length}%">${p.bed !== null && p.wake !== null && p.wake > p.bed ? `<i class="span" style="top:${y(p.bed)}%;height:${y(p.wake) - y(p.bed)}%"></i>` : ''}${['bed', 'wake'].map(k => p[k] === null ? '' : `<i class="${k}" style="top:${y(p[k])}%"></i>`).join('')}<small>${p.l}</small></button>`).join('')}
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${line('bed')}${line('wake')}</svg></div></div>
+    <p class="tip">${year ? '막대가 길수록 오래 잔 달이에요.' : '막대가 길수록 오래 잔 날이에요. 전날 밤의 취침부터 그날 아침의 기상까지예요.'} 누르면 자세히 보여요.</p></div>`;
 }
 // 그래프의 칸 나누기: [시작, 끝, 아래 글자, 읽는 이름]
 function periods(from, to, kind) {
@@ -194,7 +198,7 @@ const GUIDE = [
   { t: '달력에서 한 달의 마음 보기', marks: [[35, 57, '<b>날짜</b>를 누르면 그날의 기록과 목표가 열려요.'], [96, 51, '왼쪽 얼굴은 <b>많이 느낀 감정</b>, 오른쪽은 <b>마지막 감정</b>이에요.'], [12, 78.4, '아래 그림은 <b>목표</b>예요. 그날 모두 달성하면 왕관이 붙어요.']] },
   { t: '행동과 감정 기록하기', marks: [[58, 14, '<b>+</b>를 누르면 시간은 자동으로 들어가요.'], [89, 31, '있었던 일을 짧게 적어요.'], [50, 66, '느낀 <b>감정</b>을 골라요. 여러 개도 괜찮아요.']] },
   { t: '목표 정하기', marks: [[95, 18, '날짜를 열고 <b>목표 추가</b>를 누른 뒤 목표를 골라요.'], [35, 70, '오늘만, 요일마다, 몇 번, 이 주 내내 중에서 골라요.'], [59, 85, '계속할 목표는 <b>매주</b>, 매월 등으로 반복해요.']] },
-  { t: '통계로 돌아보기', marks: [[86, 22, '감정이 어떻게 흘러갔는지 색으로 보여요.'], [40, 84, '<b>감정</b>을 누르면 그때 있었던 일을 볼 수 있어요.']], tail: '아래로 내리면 목표 달성 횟수와 기상·취침 시간도 있어요.' },
+  { t: '통계로 돌아보기', marks: [[86, 22, '감정이 어떻게 흘러갔는지 색으로 보여요.'], [40, 84, '<b>감정</b>을 누르면 그때 있었던 일을 볼 수 있어요.']], tail: '아래로 내리면 목표 달성 횟수와 수면 시간도 있어요.' },
   { t: '내게 맞게 바꾸기', marks: [[78, 43, '감정과 목표의 이름, 그림을 바꿔요.'], [78, 68, '반복하는 목표를 한곳에서 관리해요.'], [78, 80, '기상·취침 칸을 보이거나 숨겨요.']], tail: '이 사용법은 <b>사용 도움말</b>에서 다시 볼 수 있어요.' },
 ];
 function firstGuide() {
@@ -296,7 +300,7 @@ const V = {
       ['목표 정하기', '날짜를 열고 <b>목표 추가</b>를 누르세요. 처음에는 그날만으로 되어 있고, 특정 요일, 요일 상관없이 몇 번, 이 주 내내로 바꿀 수 있어요. 매주 계속하게 할 수도 있어요. 목표 옆의 연필을 누르면 바꾸거나 지울 수 있어요.'],
       ['목표 반복하기', '<b>더보기 → 목표 반복 관리</b>에서 매월 정한 날짜, 말일, 주중, 주말, 2주·4주마다, 몇 달마다처럼 되풀이할 목표를 정해 두세요. 규칙을 바꾸거나 멈춰도 지난 기록은 남아요.'],
       ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 얼굴은 마지막에 느낀 감정이에요. 둘이 같으면 하나만 보여요. 칸의 색은 마지막 감정의 색이고, 두 감정이 다르면 두 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
-      ['기상·취침 시간', '날짜를 열고 숫자만 적으면 돼요. 통계에서 평균 시간과 그래프를 볼 수 있어요. 필요 없으면 <b>더보기 → 기능</b>에서 숨기세요.'],
+      ['기상·취침 시간', '날짜를 열고 숫자만 적으면 돼요. 취침에는 그날 밤에 잠든 시각을 적어요. 통계에서 평균과 수면 시간을 볼 수 있어요. 필요 없으면 <b>더보기 → 기능</b>에서 숨기세요.'],
       ['이동하기', '화면을 옆으로 밀거나 &lt; &gt; 를 누르면 이전·다음으로 넘어가요. 키보드 ← → 도 돼요.'],
       ['다른 해의 오늘', '날짜 화면 맨 아래에서 다른 해 같은 날의 기록을 볼 수 있어요.'],
       ['통계 보기', '감정 이름을 누르면 그때 자주 적은 낱말과 기록이 나와요. 낱말을 누르면 그 낱말이 든 기록만 보여요.'],
