@@ -183,6 +183,21 @@ function morePage() {
     ${row('open" data-v="help', 'help', '사용 도움말', '처음이라면 읽어 보세요')}</section><p class="hint ver">버전 ${MC_VERSION}</p></div>`;
 }
 
+/* ---------- 그림 사용법 (guide/1~5.jpg, 최대 5쪽) ---------- */
+// marks: [그림 위 번호의 가로 %, 세로 %, 설명]. 화면이 바뀌면 그림을 다시 캡처합니다(크기 750x1120).
+const GUIDE = [
+  { t: '달력에서 한 달의 마음 보기', marks: [[35, 57, '<b>날짜</b>를 누르면 그날의 기록과 목표가 열려요.'], [96, 51, '왼쪽 얼굴은 <b>많이 느낀 감정</b>, 오른쪽은 <b>마지막 감정</b>이에요.'], [12, 78.4, '아래 그림은 <b>목표</b>예요. 그날 모두 달성하면 왕관이 붙어요.']] },
+  { t: '행동과 감정 기록하기', marks: [[58, 14, '<b>+</b>를 누르면 시간은 자동으로 들어가요.'], [89, 31, '있었던 일을 짧게 적어요.'], [50, 66, '느낀 <b>감정</b>을 골라요. 여러 개도 괜찮아요.']] },
+  { t: '목표 정하기', marks: [[95, 18, '날짜를 열고 <b>목표 추가</b>를 누른 뒤 목표를 골라요.'], [35, 70, '오늘만, 요일마다, 몇 번, 이 주 내내 중에서 골라요.'], [59, 85, '계속할 목표는 <b>매주</b>, 매월 등으로 반복해요.']] },
+  { t: '통계로 돌아보기', marks: [[86, 22, '감정이 어떻게 흘러갔는지 색으로 보여요.'], [40, 84, '<b>감정</b>을 누르면 그때 있었던 일을 볼 수 있어요.']], tail: '아래로 내리면 목표 달성 횟수와 기상·취침 시간도 있어요.' },
+  { t: '내게 맞게 바꾸기', marks: [[78, 43, '감정과 목표의 이름, 그림을 바꿔요.'], [78, 68, '반복하는 목표를 한곳에서 관리해요.'], [78, 80, '기상·취침 칸을 보이거나 숨겨요.']], tail: '이 사용법은 <b>사용 도움말</b>에서 다시 볼 수 있어요.' },
+];
+function firstGuide() {
+  if (localStorage.getItem('mc_guide')) return;
+  localStorage.setItem('mc_guide', '1');
+  A.guide();
+}
+
 /* ---------- 겹쳐 뜨는 창 ---------- */
 // page = 전체 화면, sheet = 아래에서 올라오는 창
 const V = {
@@ -262,9 +277,15 @@ const V = {
     body: () => `<section class="card"><h3>파일로 저장하기</h3><p>기록, 목표, 감정 설정을 파일 하나에 담아요. 일기 내용이 그대로 들어 있으니 안전한 곳에 보관하세요.</p><button class="btn" data-act="export">백업 파일 만들기</button></section>
       <section class="card"><h3>백업 불러오기</h3><p>기기를 바꿨거나 기록을 되살리고 싶을 때, 저장해 둔 파일을 고르세요.</p><button class="btn sub" data-act="importPick">백업 파일 고르기</button><input type="file" id="importFile" accept=".json,application/json" hidden></section>`,
   },
+  guide: {
+    page: true, title: o => `사용법 ${o.i + 1}/${GUIDE.length}`,
+    body: o => { const g = GUIDE[o.i]; return `<div class="guide"><h2>${g.t}</h2><div class="gshot"><img src="guide/${o.i + 1}.jpg" width="750" height="1120" alt="${g.t} 화면">${g.marks.map(([x, y], n) => `<i style="left:${x}%;top:${y}%" aria-hidden="true">${n + 1}</i>`).join('')}</div>
+      <ol>${g.marks.map(m => `<li><span>${m[2]}</span></li>`).join('')}</ol>${g.tail ? `<p class="hint">${g.tail}</p>` : ''}</div>`; },
+    foot: o => `<button class="btn sub" data-act="guideMove" data-n="-1">${o.i ? '이전' : '건너뛰기'}</button><span class="pages" aria-hidden="true">${GUIDE.map((_, i) => `<i class="${i === o.i ? 'on' : ''}"></i>`).join('')}</span><button class="btn" data-act="guideMove" data-n="1">${o.i < GUIDE.length - 1 ? '다음' : '시작하기'}</button>`,
+  },
   help: {
     page: true, title: () => '사용 도움말',
-    body: () => [
+    body: () => '<section class="card"><h3>그림으로 보기</h3><p>화면 그림을 넘기면서 5쪽으로 볼 수 있어요.</p><button class="btn" data-act="guide">그림 사용법 열기</button></section>' + [
       ['하루 기록하기', '달력에서 날짜를 누르고 <b>기록 추가</b>를 누르세요. 시간은 자동으로 적히고, 상황과 감정을 남길 수 있어요. 감정은 여러 개 골라도 돼요. 적은 기록을 누르면 고칠 수 있고, 옆의 휴지통을 누르면 지울 수 있어요.'],
       ['감정 고르기', '네 가지 색으로 나뉜 감정이 한 화면에 모두 보여요. 느낀 감정을 여러 개 눌러도 되고, 아무 느낌이 없을 때는 가운데 회색 얼굴을 누르세요.'],
       ['목표 정하기', '날짜를 열고 <b>목표 추가</b>를 누르세요. 처음에는 그날만으로 되어 있고, 특정 요일, 요일 상관없이 몇 번, 이 주 내내로 바꿀 수 있어요. 매주 계속하게 할 수도 있어요. 목표 옆의 연필을 누르면 바꾸거나 지울 수 있어요.'],
@@ -417,6 +438,8 @@ const A = {
   back: tryClose,
   answer(b) { const o = top_(), d = o.done; o.done = null; const v = o.buttons[+b.dataset.n].v; close(o); d(v); },
   open(b) { open(b.dataset.v); },
+  guide() { GUIDE.forEach((_, i) => { new Image().src = `guide/${i + 1}.jpg`; }); open('guide', { i: 0 }); },
+  guideMove(b) { const o = top_(), i = o.i + +b.dataset.n; if (!GUIDE[i]) return close(o); o.i = i; draw(o); $('.ovb', o.el).scrollTop = 0; $(`[data-act=guideMove][data-n="${b.dataset.n}"]`, o.el)?.focus({ preventScroll: true }); },
 
   week(b) { const d = b.dataset.date; open('week', { week: weekStart(d), date: d }); },
   planNew(b) { const d = b.dataset.date; open('plan', { week: weekStart(d), date: d, goal: null, note: '', mode: 'one', days: [dow(d)], n: 3, repeat: false }); },
@@ -541,7 +564,7 @@ const A = {
   statWord(b) { const s = S.stat; s.word = s.word === b.dataset.v ? null : b.dataset.v; refresh(); },
   tip(b) { const own = b.closest('.tchart'); if (own) { $('.tip', own).textContent = b.dataset.tip; return; } S.stat.tip = b.dataset.tip; $('#tip').textContent = b.dataset.tip; },
 
-  async guest() { await Store.open('guest'); localStorage.setItem('mc_guest', '1'); S.screen = 'app'; refresh(); },
+  async guest() { const first = !localStorage.getItem('mc_guest'); await Store.open('guest'); localStorage.setItem('mc_guest', '1'); S.screen = 'app'; refresh(); if (first) firstGuide(); },
   toLogin() { while (OV.length) close(); Object.assign(S.auth, { mode: 'in', err: '', msg: '' }); S.screen = 'login'; refresh(); },
   authMode(b) { Object.assign(S.auth, { mode: b.dataset.v, err: '', msg: '', verified: null, pw: null, linkToken: null }); refresh(); },
   // 인증 메일의 링크를 누른 뒤: 방금 적은 비밀번호로 바로 로그인합니다(비밀번호는 이 화면에 있는 동안만 기억).
@@ -630,7 +653,7 @@ document.addEventListener('keydown', e => {
 function slide(n) {
   if (S.screen !== 'app') return;
   const o = top_(), b = { dataset: { n } };
-  if (o) { if (o.type === 'day') A.dayMove(b); } else if (S.tab === 'cal') moveCal(n); else if (S.tab === 'stat') A.statMove(b);
+  if (o) { if (o.type === 'day') A.dayMove(b); else if (o.type === 'guide' && GUIDE[o.i + n]) A.guideMove(b); } else if (S.tab === 'cal') moveCal(n); else if (S.tab === 'stat') A.statMove(b);
 }
 let sw = null;
 document.addEventListener('touchstart', e => { sw = e.touches.length === 1 && !e.target.closest('input,textarea,select') ? [e.touches[0].clientX, e.touches[0].clientY, Date.now()] : null; }, { passive: true });
@@ -648,6 +671,7 @@ async function enterAccount(fresh) {
   S.screen = 'app'; S.tab = 'cal'; refresh();
   if (fresh) await offerGuestMove();
   Cloud.sync();
+  if (fresh) firstGuide();
 }
 // 로그인 없이 쓰던 기록이 있으면 계정으로 옮길지 물어봅니다.
 async function offerGuestMove() {
