@@ -241,12 +241,17 @@ const todosOf = date => plansOf(date).filter(p => p.n || p.days.includes(dow(dat
 const marksOf = date => todosOf(date).filter(t => !t.n || t.done);
 const dayWon = date => { const l = marksOf(date); return l.length > 0 && l.every(t => t.done); };
 
-// 하루의 대표 감정: 가장 많이 고른 감정, 같으면 그중 가장 마지막에 입력한 감정
+// 하루의 대표 감정: 가장 많이 고른 감정, 같으면 그중 가장 마지막에 느낀 감정
 const mainEmotion = date => emotionStats(entriesOf(date))[0]?.emo || null;
-// 그날 가장 마지막에 느낀 감정: 기록 시간이 가장 늦은 것, 같은 시간이면 나중에 적은 것
-function lastEmotion(date) {
-  for (const e of [...entriesOf(date)].sort((a, b) => a.time < b.time ? 1 : a.time > b.time ? -1 : b.c - a.c)) for (const id of [...e.emos].reverse()) if (emo(id)) return emo(id);
-  return null;
+// 달력 칸에 보일 감정(최대 3개). 가장 많이 느낀 감정 + 마지막 감정이고, 가장 많은 횟수가 여럿이면 그 감정들도 넣습니다.
+// 느낀 순서대로 놓아 오른쪽 끝이 늘 마지막 감정입니다. 칸이 좁으면(max 2) 셋 중 처음과 마지막 감정만. base는 칸의 바탕색이 되는 감정
+function dayFaces(date, max = 3) {
+  const st = emotionStats(entriesOf(date));
+  if (!st.length) return null;
+  const end = st.reduce((a, b) => b.last > a.last ? b : a);
+  let pick = [...new Set([st[0], end, ...st.filter(s => s.n === st[0].n)])].slice(0, 3).sort((a, b) => a.last - b.last);
+  if (pick.length > max) pick = [pick.filter(s => s !== end).reduce((a, b) => b.first < a.first ? b : a), end];
+  return { base: (pick.includes(st[0]) ? st[0] : pick[0]).emo, emos: pick.map(s => s.emo) };
 }
 function otherYears(date) {
   const md = date.slice(4), years = new Set();
@@ -263,11 +268,12 @@ function rangeOf(kind, date) {
 }
 const entriesIn = (from, to) => [...groupBy('entry', 'date')].filter(([d]) => d >= from && d <= to).sort((a, b) => a[0] < b[0] ? -1 : 1).flatMap(x => x[1]);
 
-// 많이 고른 순서. 횟수가 같으면 마지막에 입력한 감정이 앞에 옵니다(달력, 요약, 통계가 모두 이 순서를 씁니다).
+// 많이 고른 순서. 횟수가 같으면 마지막에 느낀 감정이 앞에 옵니다(달력, 요약, 통계가 모두 이 순서를 씁니다).
+// 느낀 순서 = 날짜와 기록 시간, 같은 시간이면 먼저 적은 기록부터, 한 기록 안에서는 고른 순서. 기록을 고쳐도 이 순서로 다시 셉니다.
 function emotionStats(list) {
-  const m = new Map();
+  const m = new Map(), at = e => e.date + e.time;
   let i = 0;
-  for (const e of [...list].sort((a, b) => a.c - b.c)) for (const id of e.emos) if (emo(id)) m.set(id, { n: (m.get(id)?.n || 0) + 1, last: ++i });
+  for (const e of [...list].sort((a, b) => at(a) < at(b) ? -1 : at(a) > at(b) ? 1 : a.c - b.c)) for (const id of e.emos) if (emo(id)) { const s = m.get(id); i++; m.set(id, { n: (s?.n || 0) + 1, first: s?.first || i, last: i }); }
   return [...m].map(([id, x]) => ({ emo: emo(id), ...x })).sort((a, b) => b.n - a.n || b.last - a.last);
 }
 const zoneCounts = list => { const z = {}; emotionStats(list).forEach(s => z[s.emo.zone] = (z[s.emo.zone] || 0) + s.n); return z; };

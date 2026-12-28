@@ -57,16 +57,19 @@ function calPage() {
 }
 
 // 감정 구슬처럼 두 색이 섞인 무늬. 바탕(칸의 색)은 마지막 감정, 물결은 많이 느낀 감정의 색이고 날짜마다 방향이 다릅니다.
-const marble = (color, date) => `<svg class="marble" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="color:${safeColor(color)}"><g transform="rotate(${+date.slice(8) * 67 % 360} 50 50)">
-  <path d="M-40 18C-8 -6 14 40 46 22S92 -8 142 20V52C104 34 92 66 58 54S10 28 -40 58Z"/><path d="M-40 84C-6 62 22 104 54 82S100 74 142 92V122H-40Z"/><path class="thin" d="M-40 70C2 46 30 86 62 66S112 58 142 74"/><path class="lite" d="M-40 8C0 -14 18 30 50 12S100 -14 142 8M-40 64C0 40 26 78 60 60S108 48 142 64"/></g></svg>`;
+// 바탕색 위에 섞이는 색 한두 가지
+const marble = (colors, date) => { const [a, b = a] = colors.map(safeColor); return `<svg class="marble" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="color:${a}"><g transform="rotate(${+date.slice(8) * 67 % 360} 50 50)">
+  <path d="M-40 18C-8 -6 14 40 46 22S92 -8 142 20V52C104 34 92 66 58 54S10 28 -40 58Z"/><path style="color:${b}" d="M-40 84C-6 62 22 104 54 82S100 74 142 92V122H-40Z"/><path class="thin" style="color:${b}" d="M-40 70C2 46 30 86 62 66S112 58 142 74"/><path class="lite" d="M-40 8C0 -14 18 30 50 12S100 -14 142 8M-40 64C0 40 26 78 60 60S108 48 142 64"/></g></svg>`; };
 function monthView(date) {
   const [from, to] = rangeOf('month', date);
+  const max = innerWidth < 360 ? 2 : 3, noEmo = isHidden('calemo'), noGoal = isHidden('calgoal');
   let cells = '';
   for (let d = weekStart(from), end = addDays(weekStart(to), 6); d <= end; d = addDays(d, 1)) {
-    const m = mainEmotion(d), l = lastEmotion(d), two = l && l.id !== m.id, marks = marksOf(d), won = dayWon(d), out = d < from || d > to;
-    const say = [labelDate(d), m && '많이 느낀 감정 ' + m.name, two && '마지막 감정 ' + l.name, marks.length && `목표 ${marks.length}개 중 ${marks.filter(t => t.done).length}개 완료`, won && '모두 달성'].filter(Boolean).join(', ');
-    cells += `<button class="cell d${dow(d)}${out ? ' out' : ''}${d === today() ? ' now' : ''}" data-act="day" data-date="${d}" aria-label="${esc(say)}"${m ? ` style="--c:${safeColor(l.color)}"` : ''}>
-      ${two && l.color !== m.color ? marble(m.color, d) : ''}<span class="num">${+d.slice(8)}</span>${won ? CROWN : ''}<span class="mid${two ? ' two' : ''}">${m ? emoFace(m) : ''}${two ? emoFace(l) : ''}</span>${goalDots(marks)}</button>`;
+    const f = noEmo ? null : dayFaces(d, max), n = f?.emos.length, marks = marksOf(d), won = dayWon(d), out = d < from || d > to;
+    const mix = f ? [...new Set(f.emos.map(e => e.color))].filter(c => c !== f.base.color) : [];
+    const say = [labelDate(d), f && '감정 ' + f.emos.map(e => e.name).join(', '), marks.length && `목표 ${marks.length}개 중 ${marks.filter(t => t.done).length}개 완료`, won && '모두 달성'].filter(Boolean).join(', ');
+    cells += `<button class="cell d${dow(d)}${out ? ' out' : ''}${d === today() ? ' now' : ''}" data-act="day" data-date="${d}" aria-label="${esc(say)}"${f ? ` style="--c:${safeColor(f.base.color)}"` : ''}>
+      ${mix.length ? marble(mix, d) : ''}<span class="num">${+d.slice(8)}</span>${won ? CROWN : ''}<span class="mid${n > 1 ? ' two' : ''}${n > 2 ? ' three' : ''}">${f ? f.emos.map(e => emoFace(e)).join('') : ''}</span>${noGoal ? '' : goalDots(marks)}</button>`;
   }
   return `<div class="grid head">${DOW.map((n, i) => `<span class="d${i}">${n}</span>`).join('')}</div><div class="grid body">${cells}</div>`;
 }
@@ -188,18 +191,18 @@ function morePage() {
     ${row('open" data-v="emotions', 'smile', '감정 추가·변경', '이모지 모양, 색, 이름, 영역 바꾸기')}
     ${row('open" data-v="goals', 'flag', '목표 리스트 추가·변경', '목표로 고를 항목 관리')}
     ${row('open" data-v="rules', 'repeat', '목표 반복 관리', '매주, 매월, 몇 달마다 되풀이할 목표')}
-    ${row('open" data-v="features', 'tool', '기능', '기상·취침 보이기와 숨기기')}
+    ${row('open" data-v="features', 'tool', '기능', '달력 감정·목표, 기상·취침 보이기와 숨기기')}
     ${row('open" data-v="help', 'help', '사용 도움말', '처음이라면 읽어 보세요')}</section><p class="hint ver">버전 ${MC_VERSION}</p></div>`;
 }
 
 /* ---------- 그림 사용법 (guide/1~5.jpg, 최대 5쪽) ---------- */
 // marks: [그림 위 번호의 가로 %, 세로 %, 설명]. 화면이 바뀌면 그림을 다시 캡처합니다(크기 750x1120).
 const GUIDE = [
-  { t: '달력에서 한 달의 마음 보기', marks: [[35, 57, '<b>날짜</b>를 누르면 그날의 기록과 목표가 열려요.'], [96, 51, '왼쪽 얼굴은 <b>많이 느낀 감정</b>, 오른쪽은 <b>마지막 감정</b>이에요.'], [12, 78.4, '아래 그림은 <b>목표</b>예요. 그날 모두 달성하면 왕관이 붙어요.']] },
+  { t: '달력에서 한 달의 마음 보기', marks: [[35, 57, '<b>날짜</b>를 누르면 그날의 기록과 목표가 열려요.'], [96, 51, '왼쪽 얼굴은 <b>많이 느낀 감정</b>, 오른쪽 끝은 <b>마지막 감정</b>이에요.'], [12, 78.4, '아래 그림은 <b>목표</b>예요. 그날 모두 달성하면 왕관이 붙어요.']] },
   { t: '행동과 감정 기록하기', marks: [[58, 14, '<b>+</b>를 누르면 시간은 자동으로 들어가요.'], [94, 26, '한 일을 <b>눌러서</b> 골라요. 글은 쓰고 싶을 때만 적어요.'], [50, 85, '느낀 <b>감정</b>을 골라요. 여러 개도 괜찮아요.']] },
   { t: '목표 정하기', marks: [[95, 18, '날짜를 열고 <b>목표 추가</b>를 누른 뒤 목표를 골라요.'], [35, 70, '오늘만, 요일마다, 몇 번, 이 주 내내 중에서 골라요.'], [59, 85, '계속할 목표는 <b>매주</b>, 매월 등으로 반복해요.']] },
   { t: '통계로 돌아보기', marks: [[86, 22, '감정이 어떻게 흘러갔는지 색으로 보여요.'], [40, 84, '<b>감정</b>을 누르면 그때 있었던 일을 볼 수 있어요.']], tail: '아래로 내리면 목표 달성 횟수와 수면 시간도 있어요.' },
-  { t: '내게 맞게 바꾸기', marks: [[78, 43, '감정과 목표의 이름, 그림을 바꿔요.'], [78, 68, '반복하는 목표를 한곳에서 관리해요.'], [78, 80, '기상·취침 칸을 보이거나 숨겨요.']], tail: '이 사용법은 <b>사용 도움말</b>에서 다시 볼 수 있어요.' },
+  { t: '내게 맞게 바꾸기', marks: [[78, 43, '감정과 목표의 이름, 그림을 바꿔요.'], [78, 68, '반복하는 목표를 한곳에서 관리해요.'], [78, 80, '달력의 감정과 목표, 기상·취침을 보이거나 숨겨요.']], tail: '이 사용법은 <b>사용 도움말</b>에서 다시 볼 수 있어요.' },
 ];
 function firstGuide() {
   if (localStorage.getItem('mc_guide')) return;
@@ -243,7 +246,11 @@ const V = {
   },
   features: {
     page: true, title: () => '기능',
-    body: () => `<section class="card"><button class="item switch" role="switch" aria-checked="${!sleepHidden()}" data-act="sleepShow">${icon('clock')}<span class="grow"><b>기상 · 취침</b><small>하루 기록에 시간을 적고, 통계에서 평균과 그래프를 봐요</small></span><i></i></button><p class="hint">꺼도 이미 적은 시간은 지워지지 않아요. 다시 켜면 그대로 보여요.</p></section>`,
+    body: () => `<section class="card">${[
+      ['calemo', 'smile', '달력 감정', '달력의 날짜 칸에 감정 얼굴과 색을 보여요'],
+      ['calgoal', 'flag', '달력 목표 그림', '달력의 날짜 칸에 목표 그림을 보여요. 왕관은 꺼도 남아요'],
+      ['sleep', 'clock', '기상 · 취침', '하루 기록에 시간을 적고, 통계에서 평균과 그래프를 봐요'],
+    ].map(([k, i, name, about]) => `<button class="item switch" role="switch" aria-checked="${!isHidden(k)}" data-act="featShow" data-v="${k}">${icon(i)}<span class="grow"><b>${name}</b><small>${about}</small></span><i></i></button>`).join('')}<p class="hint">꺼도 이미 적은 기록은 지워지지 않아요. 다시 켜면 그대로 보여요.</p></section>`,
   },
   entry: {
     title: o => `${labelDate(o.date)} 기록`,
@@ -300,7 +307,7 @@ const V = {
       ['감정 고르기', '네 가지 색으로 나뉜 감정이 한 화면에 모두 보여요. 느낀 감정을 여러 개 눌러도 되고, 아무 느낌이 없을 때는 가운데 회색 얼굴을 누르세요.'],
       ['목표 정하기', '날짜를 열고 <b>목표 추가</b>를 누르세요. 처음에는 그날만으로 되어 있고, 특정 요일, 요일 상관없이 몇 번, 이 주 내내로 바꿀 수 있어요. 매주 계속하게 할 수도 있어요. 목표 옆의 연필을 누르면 바꾸거나 지울 수 있어요.'],
       ['목표 반복하기', '<b>더보기 → 목표 반복 관리</b>에서 매월 정한 날짜, 말일, 주중, 주말, 2주·4주마다, 몇 달마다처럼 되풀이할 목표를 정해 두세요. 규칙을 바꾸거나 멈춰도 지난 기록은 남아요.'],
-      ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 얼굴은 마지막에 느낀 감정이에요. 둘이 같으면 하나만 보여요. 칸의 색은 마지막 감정의 색이고, 두 감정이 다르면 두 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
+      ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 끝 얼굴은 마지막에 느낀 감정이에요. 둘이 같으면 하나만 보여요. 같은 횟수로 느낀 감정이 여럿이면 세 개까지 보여요(좁은 화면은 두 개). 칸의 색은 가장 많이 느낀 감정의 색이고, 다른 감정의 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
       ['기상·취침 시간', '날짜를 열고 숫자만 적으면 돼요. 취침에는 그날 밤에 잠든 시각을 적어요. 통계에서 평균과 수면 시간을 볼 수 있어요. 필요 없으면 <b>더보기 → 기능</b>에서 숨기세요.'],
       ['이동하기', '화면을 옆으로 밀거나 &lt; &gt; 를 누르면 이전·다음으로 넘어가요. 키보드 ← → 도 돼요.'],
       ['다른 해의 오늘', '날짜 화면 맨 아래에서 다른 해 같은 날의 기록을 볼 수 있어요.'],
@@ -515,7 +522,7 @@ const A = {
     await setSleep(v, date, n);
     b.previousElementSibling.querySelector('input').value = n; b.innerHTML = ampmText(n);
   },
-  async sleepShow() { await Store.put('check', 'set_hide_sleep', { done: !sleepHidden() }); refresh(); $('[data-act=sleepShow]', top_()?.el)?.focus({ preventScroll: true }); },
+  async featShow(b) { const k = b.dataset.v; await Store.put('check', 'set_hide_' + k, { done: !isHidden(k) }); refresh(); $(`[data-act=featShow][data-v="${k}"]`, top_()?.el)?.focus({ preventScroll: true }); },
   newEntry(b) { open('entry', { date: b.dataset.date, time: nowTime(), text: '', emos: [], acts: [] }); },
   entryEdit(b) { const e = Store.live('entry').find(x => x.id === b.dataset.id); if (e) open('entry', { ...e, time: toHour(e.time), emos: [...e.emos], acts: [...(e.acts || [])] }); },
   actPick(b) { const o = top_(), id = b.dataset.id; o.acts = o.acts.includes(id) ? o.acts.filter(x => x !== id) : [...o.acts, id]; touch(o); },

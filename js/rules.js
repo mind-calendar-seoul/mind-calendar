@@ -2,7 +2,7 @@
 // 서버 표가 받는 종류(kind)를 늘리지 않으려고 기존 종류에 담습니다.
 //   반복 목표 = plan { goal, note, c, from, to, rep: { f, days, dates, n, start } }
 //   기상/취침 = check { done: false, t: 'HH:MM' }, id는 wk_날짜 / bd_날짜
-//   기능 숨김 = check { done: true }, id는 set_hide_sleep
+//   기능 숨김 = check { done: true }, id는 set_hide_sleep(기상·취침), set_hide_calemo(달력 감정), set_hide_calgoal(달력 목표 그림)
 
 /* ---------- 반복 규칙 ---------- */
 // [이름, 간격]. 간격은 2주/4주는 주, m*는 달 수
@@ -103,7 +103,8 @@ const SLEEP = { wake: ['wk_', '기상'], bed: ['bd_', '취침'] };
 const cleanTime = t => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t) ? t : '';
 const sleepAt = (k, date) => Store.items.get(SLEEP[k][0] + date)?.data.t || '';
 const setSleep = (k, date, t) => Store.put('check', SLEEP[k][0] + date, { done: false, t });
-const sleepHidden = () => !!Store.items.get('set_hide_sleep')?.data.done;
+const isHidden = k => !!Store.items.get('set_hide_' + k)?.data.done;
+const sleepHidden = () => isHidden('sleep');
 // 숫자만 적어도 시각으로 읽습니다: 7 → 07:00, 630 → 06:30, 2330 → 23:30
 function readTime(s) {
   const n = s.replace(/\D/g, '');
