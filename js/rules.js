@@ -2,7 +2,7 @@
 // 서버 표가 받는 종류(kind)를 늘리지 않으려고 기존 종류에 담습니다.
 //   반복 목표 = plan { goal, note, c, from, to, rep: { f, days, dates, n, start } }
 //   기상/취침 = check { done: false, t: 'HH:MM' }, id는 wk_날짜 / bd_날짜
-//   기능 숨김 = check { done: true }, id는 set_hide_sleep(기상·취침), set_hide_calemo(달력 감정), set_hide_calgoal(달력 목표 그림)
+//   기능 숨김 = check { done: true }, id는 set_hide_sleep(기상·취침), set_hide_calemo(달력 감정 얼굴, 색은 남음), set_hide_calgoal(달력 목표 그림)
 
 /* ---------- 반복 규칙 ---------- */
 // [이름, 간격]. 간격은 2주/4주는 주, m*는 달 수

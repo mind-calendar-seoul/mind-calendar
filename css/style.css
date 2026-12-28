@@ -200,11 +200,11 @@ footer .btn { margin: 0; }
 @media (max-width: 359px) { .sum.cal .sume small { display: none; } }
 /* 날짜 칸의 목표 그림 */
 .gdots { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding-top: 3px; }
-.gdots > span { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .7); color: #858B98; }
-.gdots .gic { width: 13px; height: 13px; stroke-width: 2.1; }
+.gdots > span { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .7); color: #858B98; }
+.gdots .gic { width: 11px; height: 11px; stroke-width: 2.2; }
 .gdots .on { background: var(--ac-deep); color: #fff; }
-@media (min-width: 640px) { .gdots { gap: 4px; } .gdots > span { width: 24px; height: 24px; } .gdots .gic { width: 17px; height: 17px; } }
-@media (max-width: 359px) { .cell { padding-inline: 1px; } .gdots { gap: 1px; } .gdots > span { width: 17px; height: 17px; } }
+@media (min-width: 640px) { .gdots { gap: 4px; } .gdots > span { width: 20px; height: 20px; } .gdots .gic { width: 14px; height: 14px; } }
+@media (max-width: 359px) { .cell { padding-inline: 1px; } .gdots { gap: 1px; } .gdots > span { width: 14px; height: 14px; } }
 .delrow > .ib + .ib { margin-left: 4px; } .ib:disabled { opacity: .25; cursor: default; }
 /* 달력 칸: 두 감정과 구슬 무늬 */
 .cell { position: relative; }
@@ -254,3 +254,14 @@ input[type=date] { min-height: 46px; }
 .acts button[aria-pressed=true] { background: var(--ac-soft); border-color: var(--ac); font-weight: 700; } .acts .gic { width: 26px; height: 26px; }
 .act { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 7px; border-radius: 20px; background: #F1F3F6; font-size: 13px; } .act .gic { width: 18px; height: 18px; }
 .cell .mid.three .face { width: clamp(18px, 4.6vw, 32px); height: clamp(18px, 4.6vw, 32px); } .cell .mid.three .face + .face { margin-left: -1px; }
+/* 이벤트와 월경 주기 */
+.evs { position: absolute; right: 3px; top: 5px; z-index: 1; display: flex; gap: 1px; color: #1C1B1D; } .evs .gic { width: 14px; height: 14px; stroke-width: 2; fill: rgba(255, 255, 255, .75); }
+.hasev .crown { width: 13px; height: 13px; top: 2px; right: 3.500px; } .hasev .crown ~ .mid { margin-top: 2px; } .hasev:has(.crown) .evs { top: 11px; }
+.pline { position: absolute; left: 0; right: 0; top: 0; height: 3px; z-index: 1; background: #D9443C; } .pline.fertile { background: #C3C8D1; }
+.pline.soon { background: repeating-linear-gradient(90deg, #E58A85 0 4px, transparent 4px 7px); }
+.pline.first { left: 3px; border-radius: 3px 0 0 3px; } .pline.last { right: 3px; border-radius: 0 3px 3px 0; } .pline.first.last { border-radius: 3px; }
+.pline.period.first:not(.soon)::before { content: ''; position: absolute; left: -1px; top: 0; width: 7px; height: 7px; border-radius: 50%; background: #D9443C; }
+.slim { display: flex; align-items: center; gap: 7px; min-height: 38px; padding: 2px 0; border-top: 1px solid var(--line); font-size: 13px; } .slim > .gic { width: 17px; height: 17px; color: var(--sub); } .slim.pd > .gic { color: #D9443C; }
+.slim .chips { flex-direction: row; margin: 0; } .slim .txt { margin: 0; font-size: 13px; white-space: nowrap; } .slim .act { min-width: 0; text-align: left; } .slim .ib { width: 34px; height: 34px; } .slim .ib .ic { width: 17px; height: 17px; }
+.empty + .slim { margin-top: 4px; } .wd .gic { width: 15px; height: 15px; color: var(--ink); }
+@media (min-width: 640px) { .evs .gic { width: 17px; height: 17px; } .hasev .crown { width: 15px; height: 15px; } .hasev:has(.crown) .evs { top: 13px; } }
