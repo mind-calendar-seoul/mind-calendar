@@ -269,3 +269,6 @@ input[type=date] { min-height: 46px; }
 .row h3:has(.fold) { flex: 1; min-width: 0; } .fold { display: flex; align-items: center; gap: 5px; width: 100%; padding: 9px 0; margin: -9px 0; font: inherit; text-align: left; } .fold > span { flex: none; }
 .fold > .ic { width: 17px; height: 17px; flex: none; margin-left: -3px; color: var(--sub); } .shut .fold > .ic { transform: rotate(-90deg); }
 .fold small { flex: 1; min-width: 0; margin-left: 6px; text-align: right; font-weight: 400; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fold small .face { display: inline-block; vertical-align: -5px; margin-left: 3px; }
+/* 여러 날 이벤트 */
+.eline { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 1; background: #3BA7D6; } .eline.first { left: 3px; border-radius: 3px 0 0 3px; } .eline.last { right: 3px; border-radius: 0 3px 3px 0; }
+.two-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 10px; } .two-in > div { min-width: 0; } .two-in input { width: 100%; }

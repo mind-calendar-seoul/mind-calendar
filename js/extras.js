@@ -1,6 +1,6 @@
 // 이벤트(생일, 기념일 등)와 월경·배란 주기 (계산만, 화면은 app.js)
 // 서버 표가 받는 종류(kind)를 늘리지 않으려고 모두 plan에 담습니다. 예전 버전은 이 항목을 모른 척합니다.
-//   이벤트 = plan { ev: { name, icon, date, year }, c }          year = 해마다 반복
+//   이벤트 = plan { ev: { name, icon, date, year, end }, c }     year = 해마다 반복, end = 여러 날일 때만 끝나는 날
 //   월경   = plan { pd: { start, end }, c }
 //   주기 설정 = plan { pset: { cycle, days, auto }, c }, id는 set_period
 //   켜고 끄기 = check set_hide_event(기본 켜짐), set_show_period(기본 꺼짐)
@@ -21,15 +21,21 @@ const EVENT_ICONS = {
 };
 const evKey = k => Object.hasOwn(EVENT_ICONS, k) ? k : 'star';
 const evSvg = k => `<svg class="gic" viewBox="0 0 24 24" aria-hidden="true">${EVENT_ICONS[evKey(k)][1]}</svg>`;
-const cleanEvent = e => e && typeof e === 'object' && validDate(e.date) ? { name: typeof e.name === 'string' ? e.name.slice(0, 30) : '', icon: /^\w{1,12}$/.test(e.icon) ? e.icon : 'star', date: e.date, year: !!e.year } : null;
-// 해마다 반복은 정한 날짜부터. 2월 29일은 29일이 없는 해에 28일로 봅니다.
-function eventHit(e, date) {
-  if (e.date === date) return true;
-  const md = date.slice(5), own = e.date.slice(5);
-  return e.year && date > e.date && (md === own || (own === '02-29' && md === '02-28' && lastDay(date) === 28));
+const EVENT_MAX = 365;   // 해마다 반복해도 다음 해와 겹치지 않는 길이
+const cleanEvent = e => e && typeof e === 'object' && validDate(e.date) ? { name: typeof e.name === 'string' ? e.name.slice(0, 30) : '', icon: /^\w{1,12}$/.test(e.icon) ? e.icon : 'star', date: e.date, year: !!e.year, ...(validDate(e.end) && e.end > e.date && daysBetween(e.date, e.end) < EVENT_MAX ? { end: e.end } : {}) } : null;
+// 이 날이 들어 있는 이벤트의 { start, end }. 해마다 반복은 정한 날짜부터이고, 2월 29일은 29일이 없는 해에 28일로 봅니다.
+function eventSpan(e, date) {
+  const len = e.end ? daysBetween(e.date, e.end) : 0, y = +date.slice(0, 4);
+  for (const n of e.year ? [y, y - 1] : [+e.date.slice(0, 4)]) {   // 해를 넘기는 이벤트는 지난해에 시작한 것도 살핍니다.
+    const md = e.date.slice(5), own = `${n}-${md}`, start = md === '02-29' && !validDate(own) ? `${n}-02-28` : own;
+    if (start >= e.date && date >= start && date <= addDays(start, len)) return { start, end: addDays(start, len) };
+  }
+  return null;
 }
-const eventsOn = date => isHidden('event') ? [] : Store.memo('events', () => Store.live('plan').filter(p => p.ev).sort((a, b) => a.c - b.c)).filter(p => eventHit(p.ev, date));
-
+const eventsOn = date => isHidden('event') ? [] : Store.memo('events', () => Store.live('plan').filter(p => p.ev).sort((a, b) => a.c - b.c)).map(p => ({ ...p, span: eventSpan(p.ev, date) })).filter(p => p.span);
+const isLong = p => p.span.start !== p.span.end;
+// 여러 날이면 며칠째인지 함께: 여행 (2/4일)
+const eventText = (p, date) => p.ev.name + (isLong(p) ? ` (${daysBetween(p.span.start, date) + 1}/${daysBetween(p.span.start, p.span.end) + 1}일)` : '');
 /* ---------- 월경 · 배란 주기 ---------- */
 const CYCLE = [15, 60], BLEED = [1, 14];
 const inRange = (n, [a, b], or) => Number.isInteger(n) && n >= a && n <= b ? n : or;

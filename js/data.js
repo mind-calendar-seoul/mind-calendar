@@ -145,7 +145,7 @@ const Store = {
     this.acct = acct;
     await this.reload();
     // 예전 버전이 모르는 내용을 빼고 저장했을 수 있어, 형식이 바뀌면 서버에서 처음부터 한 번 다시 받습니다.
-    if (await this.meta('fmt') !== 4) { await this.setMeta('cursor', null); await this.setMeta('fmt', 4); }
+    if (await this.meta('fmt') !== 5) { await this.setMeta('cursor', null); await this.setMeta('fmt', 5); }
   },
   async reload() {
     const db = this.db;
@@ -323,13 +323,13 @@ const hasKeyword = (e, w) => { const s = entryWords(e.text); return s.has(w) || 
 /* ---------- 백업 ---------- */
 function makeBackup() {
   const items = [...Store.items.values()].filter(i => i.u > 0).map(({ id, kind, data, u, deleted }) => ({ id, kind, data, u, deleted }));
-  return { app: 'mind-calendar', version: 4, exportedAt: new Date().toISOString(), items };
+  return { app: 'mind-calendar', version: 5, exportedAt: new Date().toISOString(), items };
 }
 function readBackup(text) {
   let j;
   try { j = JSON.parse(text); } catch { throw new Error('백업 파일을 읽을 수 없어요. 파일이 손상되었거나 다른 형식이에요.'); }
   if (j?.app !== 'mind-calendar' || !Array.isArray(j.items)) throw new Error('마음 캘린더 백업 파일이 아니에요.');
-  if (j.version > 4) throw new Error('더 새로운 버전의 앱에서 만든 백업이에요. 앱을 업데이트해 주세요.');
+  if (j.version > 5) throw new Error('더 새로운 버전의 앱에서 만든 백업이에요. 앱을 업데이트해 주세요.');
   const items = j.items.map(cleanItem);
   return { exportedAt: j.exportedAt, items: items.filter(Boolean), bad: items.filter(i => !i).length };
 }

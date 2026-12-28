@@ -66,11 +66,13 @@ function monthView(date) {
   const max = innerWidth < 360 ? 2 : 3, noEmo = isHidden('calemo'), noGoal = isHidden('calgoal');
   let cells = '';
   for (let d = weekStart(from), end = addDays(weekStart(to), 6); d <= end; d = addDays(d, 1)) {
-    const f = dayFaces(d, max), n = f?.emos.length, marks = marksOf(d), won = dayWon(d), out = d < from || d > to, evs = eventsOn(d), sp = spanOn(d);
+    const f = dayFaces(d, max), n = f?.emos.length, marks = marksOf(d), won = dayWon(d), out = d < from || d > to, all = eventsOn(d), sp = spanOn(d);
+    // 여러 날 이벤트는 아래쪽 줄로 잇고, 그림은 첫날과 줄이 바뀌는 일요일에만
+    const long = all.filter(isLong), evs = all.filter(p => p.span.start === d || dow(d) === 0);
     const mix = f ? [...new Set(f.emos.map(e => e.color))].filter(c => c !== f.base.color) : [];
-    const say = [labelDate(d), f && '감정 ' + f.emos.map(e => e.name).join(', '), marks.length && `목표 ${marks.length}개 중 ${marks.filter(t => t.done).length}개 완료`, won && '모두 달성', ...evs.map(p => p.ev.name), sp && periodText(d)].filter(Boolean).join(', ');
+    const say = [labelDate(d), f && '감정 ' + f.emos.map(e => e.name).join(', '), marks.length && `목표 ${marks.length}개 중 ${marks.filter(t => t.done).length}개 완료`, won && '모두 달성', ...all.map(p => eventText(p, d)), sp && periodText(d)].filter(Boolean).join(', ');
     cells += `<button class="cell d${dow(d)}${out ? ' out' : ''}${d === today() ? ' now' : ''}${evs.length ? ' hasev' : ''}" data-act="day" data-date="${d}" aria-label="${esc(say)}"${f ? ` style="--c:${safeColor(f.base.color)}"` : ''}>
-      ${mix.length ? marble(mix, d) : ''}${sp ? `<span class="pline ${sp.k}${sp.soon ? ' soon' : ''}${sp.start === d ? ' first' : ''}${sp.end === d ? ' last' : ''}"></span>` : ''}<span class="num">${+d.slice(8)}</span>${evs.length ? `<span class="evs">${evs.slice(0, max - 1).map(p => evSvg(p.ev.icon)).join('')}</span>` : ''}${won ? CROWN : ''}<span class="mid${n > 1 ? ' two' : ''}${n > 2 ? ' three' : ''}">${f && !noEmo ? f.emos.map(e => emoFace(e)).join('') : ''}</span>${noGoal ? '' : goalDots(marks)}</button>`;
+      ${mix.length ? marble(mix, d) : ''}${long.length ? `<span class="eline${long.every(p => p.span.start === d) ? ' first' : ''}${long.every(p => p.span.end === d) ? ' last' : ''}"></span>` : ''}${sp ? `<span class="pline ${sp.k}${sp.soon ? ' soon' : ''}${sp.start === d ? ' first' : ''}${sp.end === d ? ' last' : ''}"></span>` : ''}<span class="num">${+d.slice(8)}</span>${evs.length ? `<span class="evs">${evs.slice(0, max - 1).map(p => evSvg(p.ev.icon)).join('')}</span>` : ''}${won ? CROWN : ''}<span class="mid${n > 1 ? ' two' : ''}${n > 2 ? ' three' : ''}">${f && !noEmo ? f.emos.map(e => emoFace(e)).join('') : ''}</span>${noGoal ? '' : goalDots(marks)}</button>`;
   }
   return `<div class="grid head">${DOW.map((n, i) => `<span class="d${i}">${n}</span>`).join('')}</div><div class="grid body">${cells}</div>`;
 }
@@ -88,7 +90,7 @@ function weekView(date) {
     const d = addDays(w, i), es = entriesOf(d), hours = new Map();
     for (const e of es) for (const x of e.emos.map(emo).filter(Boolean)) { const h = toHour(e.time); hours.set(h, [...(hours.get(h) || []), x]); }
     const slots = [...hours].sort((a, b) => a[0] < b[0] ? -1 : 1);
-    const say = [labelDate(d), ...slots.map(([h, l]) => `${hourText(h)} ${l.map(x => x.name).join(' ')}`), ...eventsOn(d).map(p => p.ev.name)].join(', ');
+    const say = [labelDate(d), ...slots.map(([h, l]) => `${hourText(h)} ${l.map(x => x.name).join(' ')}`), ...eventsOn(d).map(p => eventText(p, d))].join(', ');
     return `<button class="wday${d === today() ? ' now' : ''}" data-act="day" data-date="${d}" aria-label="${esc(say)}">
       <span class="wd d${i}"><small>${DOW[i]}</small><b>${+d.slice(8)}</b>${eventsOn(d).slice(0, 2).map(p => evSvg(p.ev.icon)).join('')}</span>
       <span class="slots">${slots.map(([h, l]) => `<span class="slot"><small>${hourText(h)}</small><span>${l.map(x => emoFace(x, 32)).join('')}</span></span>`).join('') || `<small>${es.length ? '감정 없이 쓴 기록만 있어요' : '기록 없음'}</small>`}</span>${goalMarks(marksOf(d))}</button>`;
@@ -105,7 +107,7 @@ function foldCard(k, title, sum, body, extra = '') {
 }
 function todoSum(d, todos) {
   const s = periodOn() && spanOn(d);
-  return [todos.length ? `목표 ${todos.filter(t => t.done).length}/${todos.length}` : '목표 없음', ...eventsOn(d).map(p => esc(p.ev.name)), ...(s ? [periodText(d)] : [])].join(' · ');
+  return [todos.length ? `목표 ${todos.filter(t => t.done).length}/${todos.length}` : '목표 없음', ...eventsOn(d).map(p => esc(eventText(p, d))), ...(s ? [periodText(d)] : [])].join(' · ');
 }
 function entrySum(es) {
   const st = [...emotionStats(es)].sort((a, b) => a.first - b.first);
@@ -114,7 +116,7 @@ function entrySum(es) {
 // 할 일 칸 아래의 얇은 줄: 이벤트, 월경 주기 (기능에서 켠 것만)
 function slimRows(d) {
   const a = periodOn() && periodAct(d), own = periodOn() && periodList().find(p => d >= p.start && d <= p.end);
-  return (isHidden('event') ? '' : `<div class="slim">${evSvg('star')}<b>이벤트</b><span class="grow chips">${eventsOn(d).map(p => `<button class="act" data-act="evEdit" data-id="${p.id}" aria-label="${esc(p.ev.name)} 이벤트 수정">${evSvg(p.ev.icon)}${esc(p.ev.name)}</button>`).join('')}</span><button class="txt" data-act="evNew" data-date="${d}">+ 추가</button></div>`)
+  return (isHidden('event') ? '' : `<div class="slim">${evSvg('star')}<b>이벤트</b><span class="grow chips">${eventsOn(d).map(p => `<button class="act" data-act="evEdit" data-id="${p.id}" aria-label="${esc(p.ev.name)} 이벤트 수정">${evSvg(p.ev.icon)}${esc(eventText(p, d))}</button>`).join('')}</span><button class="txt" data-act="evNew" data-date="${d}">+ 추가</button></div>`)
     + (periodOn() ? `<div class="slim pd"><svg class="gic" viewBox="0 0 24 24" aria-hidden="true">${GOAL_ICONS.drop}</svg><span class="grow">${periodText(d)}</span>${a ? `<button class="txt" data-act="pdMark" data-date="${d}">${{ start: '이날 시작', end: '이날 끝', extend: '이날까지' }[a.act]}</button>` : ''}${own ? ib('pdEdit', 'edit', '월경 기록 수정', `data-id="${own.id}"`) : ib('pdSet', 'tool', '주기 설정')}</div>` : '');
 }
 function dayContent(d) {
@@ -277,7 +279,7 @@ const V = {
     title: o => o.id ? '이벤트 수정' : '이벤트 추가',
     body: o => `<p class="lab">어떤 날인가요?</p><div class="acts">${Object.keys(EVENT_ICONS).map(k => `<button data-act="evIcon" data-v="${k}" aria-pressed="${o.icon === k}">${evSvg(k)}<span>${EVENT_ICONS[k][0]}</span></button>`).join('')}</div>
       <label class="lab" for="evname">이름 <small>비워 두면 '${EVENT_ICONS[evKey(o.icon)][0]}'(으)로 저장돼요</small></label><input id="evname" data-bind="name" maxlength="30" placeholder="예: 엄마 생신" value="${esc(o.name)}">
-      <label class="lab" for="evdate">날짜</label><input id="evdate" type="date" data-bind="date" value="${esc(o.date)}">
+      <div class="two-in"><div><label class="lab" for="evdate">시작하는 날</label><input id="evdate" type="date" data-bind="date" value="${esc(o.date)}"></div><div><label class="lab" for="evend">끝나는 날 <small>하루면 비워 두세요</small></label><input id="evend" type="date" data-bind="end" value="${esc(o.end || '')}"></div></div>
       <p class="lab">반복할까요?</p><div class="chips">${[['', '한 번만'], ['1', '해마다']].map(([k, n]) => `<button class="pick" aria-pressed="${o.year === !!k}" data-act="evYear" data-v="${k}">${n}</button>`).join('')}</div>`,
     foot: o => `${o.id ? '<button class="btn del" data-act="evDel">삭제</button>' : ''}<button class="btn" data-act="evSave">저장</button>`,
   },
@@ -353,7 +355,7 @@ const V = {
       ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 끝 얼굴은 마지막에 느낀 감정이에요. 둘이 같으면 하나만 보여요. 같은 횟수로 느낀 감정이 여럿이면 세 개까지 보여요(좁은 화면은 두 개). 칸의 색은 가장 많이 느낀 감정의 색이고, 다른 감정의 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
       ['기상·취침 시간', '날짜를 열고 숫자만 적으면 돼요. 취침에는 그날 밤에 잠든 시각을 적어요. 통계에서 평균과 수면 시간을 볼 수 있어요. 필요 없으면 <b>더보기 → 기능</b>에서 숨기세요.'],
       ['칸 접기', '하루 기록에서 <b>오늘 할 일</b>, <b>기상 · 취침</b> 같은 이름을 누르면 한 줄 요약으로 접혀요. 다시 누르면 펴지고, 접은 상태는 이 기기에 기억돼요.'],
-      ['이벤트', '날짜를 열고 할 일 칸 아래의 <b>이벤트 + 추가</b>를 누르세요. 생일과 기념일은 해마다 나오게 할 수 있어요. 달력에서는 날짜 칸 오른쪽 위에 작은 그림으로 보여요.'],
+      ['이벤트', '날짜를 열고 할 일 칸 아래의 <b>이벤트 + 추가</b>를 누르세요. 생일과 기념일은 해마다 나오게 할 수 있고, 여행처럼 여러 날이면 <b>끝나는 날</b>도 정하세요. 달력에서 아래쪽 파란 줄로 이어져요. 달력에서는 날짜 칸 오른쪽 위에 작은 그림으로 보여요.'],
       ['월경 · 배란 주기', '<b>더보기 → 기능</b>에서 켜면 할 일 칸 아래에 얇은 줄이 생겨요. 시작한 날에 <b>이날 시작</b>, 끝난 날에 <b>이날 끝</b>을 누르세요. 달력의 붉은 줄은 월경, 붉은 점선은 예상 월경, 연한 회색 줄은 배란기예요. 주기는 기록으로 자동 계산하거나 직접 정할 수 있어요. 어림한 값이라 피임이나 진단에는 쓰지 마세요.'],
       ['이동하기', '화면을 옆으로 밀거나 &lt; &gt; 를 누르면 이전·다음으로 넘어가요. 키보드 ← → 도 돼요.'],
       ['다른 해의 오늘', '날짜 화면 맨 아래에서 다른 해 같은 날의 기록을 볼 수 있어요.'],
@@ -580,7 +582,9 @@ const A = {
   evYear(b) { const o = top_(); o.year = !!b.dataset.v; o.picked = true; touch(o); },
   async evSave() {
     const o = top_(), ev = cleanEvent({ ...o, name: o.name.trim() || EVENT_ICONS[evKey(o.icon)][0] });
-    if (!ev) return toast('날짜를 골라 주세요.');
+    if (!ev) return toast('시작하는 날을 골라 주세요.');
+    if (o.end && o.end < o.date) return toast('끝나는 날이 시작하는 날보다 빨라요.');
+    if (o.end && o.end > o.date && !ev.end) return toast(`기간은 ${EVENT_MAX}일까지 정할 수 있어요.`);
     if (o.saving) return;
     o.saving = true;
     try { await Store.put('plan', o.id || uid('ev'), { ev, c: o.c || Date.now() }); } catch { o.saving = false; return; }
