@@ -97,6 +97,20 @@ function weekView(date) {
 
 const emoChips = ids => ids.map(emo).filter(Boolean).map(e => `<span class="echip" style="--c:${safeColor(e.color)}">${emoFace(e, 22)}${esc(e.name)}</span>`).join('');
 
+// 하루 기록의 접히는 칸. 이름을 누르면 한 줄 요약(sum)만 남습니다. 접은 상태는 이 기기에 기억합니다.
+const folds = () => { try { return JSON.parse(localStorage.getItem('mc_fold')) || {}; } catch { return {}; } };
+function foldCard(k, title, sum, body, extra = '') {
+  const shut = !!folds()[k];
+  return `<section class="card${shut ? ' shut' : ''}"><div class="row"><h3><button class="fold" data-act="fold" data-v="${k}" aria-expanded="${!shut}">${icon('down')}<span>${title}</span>${shut ? `<small>${sum}</small>` : ''}</button></h3>${shut ? '' : extra}</div>${shut ? '' : body}</section>`;
+}
+function todoSum(d, todos) {
+  const s = periodOn() && spanOn(d);
+  return [todos.length ? `목표 ${todos.filter(t => t.done).length}/${todos.length}` : '목표 없음', ...eventsOn(d).map(p => esc(p.ev.name)), ...(s ? [periodText(d)] : [])].join(' · ');
+}
+function entrySum(es) {
+  const st = [...emotionStats(es)].sort((a, b) => a.first - b.first);
+  return es.length ? `${es.length}개 ${st.slice(0, 5).map(s => emoFace(s.emo, 20)).join('')}${st.length > 5 ? ` +${st.length - 5}` : ''}` : '기록 없음';
+}
 // 할 일 칸 아래의 얇은 줄: 이벤트, 월경 주기 (기능에서 켠 것만)
 function slimRows(d) {
   const a = periodOn() && periodAct(d), own = periodOn() && periodList().find(p => d >= p.start && d <= p.end);
@@ -105,25 +119,23 @@ function slimRows(d) {
 }
 function dayContent(d) {
   const todos = todosOf(d), es = entriesOf(d), past = otherYears(d);
-  return `<section class="card"><div class="row"><h3>${d === today() ? '오늘 할 일' : '이날 할 일'}</h3><button class="txt" data-act="planNew" data-date="${d}">+ 목표 추가</button></div>
-    ${todos.length ? todos.map(t => { const g = goal(t.goal); return `<div class="delrow"><button class="todo" role="checkbox" aria-checked="${t.done}" data-act="toggle" data-id="${t.id}" data-date="${d}"><span class="box">${icon('check')}</span><span class="gi">${goalSvg(g.icon)}</span><span class="grow"><b>${esc(g.name)}</b>${t.note ? `<span>${esc(t.note)}</span>` : ''}${t.n ? `<small>이 주에 ${timesDone(t)}/${t.n}번</small>` : ''}</span></button>${ib('planEdit', 'edit', `${esc(g.name)} 목표 수정`, `data-id="${t.id}" data-date="${d}"`)}</div>`; }).join('')
+  return foldCard('todo', d === today() ? '오늘 할 일' : '이날 할 일', todoSum(d, todos), `${todos.length ? todos.map(t => { const g = goal(t.goal); return `<div class="delrow"><button class="todo" role="checkbox" aria-checked="${t.done}" data-act="toggle" data-id="${t.id}" data-date="${d}"><span class="box">${icon('check')}</span><span class="gi">${goalSvg(g.icon)}</span><span class="grow"><b>${esc(g.name)}</b>${t.note ? `<span>${esc(t.note)}</span>` : ''}${t.n ? `<small>이 주에 ${timesDone(t)}/${t.n}번</small>` : ''}</span></button>${ib('planEdit', 'edit', `${esc(g.name)} 목표 수정`, `data-id="${t.id}" data-date="${d}"`)}</div>`; }).join('')
       : '<p class="empty">정해 둔 목표가 없어요. 목표 추가를 눌러 정해 보세요.</p>'}
-    ${slimRows(d)}<button class="txt sub" data-act="week" data-date="${d}">이 주의 목표 모두 보기</button></section>${sleepCard(d)}
-    <section class="card"><h3>나의 행동과 감정</h3>
-    ${es.map(e => `<div class="delrow"><button class="entry" data-act="entryEdit" data-id="${e.id}"><time>${hourText(e.time)}</time><span class="grow">${e.text ? `<span class="body">${esc(e.text)}</span>` : ''}<span class="chips">${actChips(e)}${emoChips(e.emos)}</span></span></button>${ib('entryDel', 'trash', `${hourText(e.time)} 기록 삭제`, `data-id="${e.id}"`)}</div>`).join('') || '<p class="empty">아직 기록이 없어요. 지금 어떤 일이 있었나요?</p>'}
-    <button class="addline" data-act="newEntry" data-date="${d}">${icon('plus')} 기록 추가</button></section>
-    <section class="card"><h3>다른 해의 ${+d.slice(5, 7)}월 ${+d.slice(8)}일</h3>
-    ${past.map(p => { const m = mainEmotion(p); return `<div class="year"><div class="yh">${m ? emoFace(m, 30) : ''}<b>${p.slice(0, 4)}년</b><small>${DOW[dow(p)]}요일${m ? ' · ' + esc(m.name) : ''}</small></div>
-      ${entriesOf(p).map(e => `<div class="old"><time>${hourText(e.time)}</time><div class="grow">${e.text ? `<div class="body">${esc(e.text)}</div>` : ''}<div class="chips">${actChips(e)}${emoChips(e.emos)}</div></div></div>`).join('')}</div>`; }).join('') || '<p class="empty">해가 바뀌면 같은 날의 내가 여기에 나타나요.</p>'}</section>`;
+    ${slimRows(d)}<button class="txt sub" data-act="week" data-date="${d}">이 주의 목표 모두 보기</button>`, `<button class="txt" data-act="planNew" data-date="${d}">+ 목표 추가</button>`) + sleepCard(d)
+    + foldCard('entry', '나의 행동과 감정', entrySum(es), `${es.map(e => `<div class="delrow"><button class="entry" data-act="entryEdit" data-id="${e.id}"><time>${hourText(e.time)}</time><span class="grow">${e.text ? `<span class="body">${esc(e.text)}</span>` : ''}<span class="chips">${actChips(e)}${emoChips(e.emos)}</span></span></button>${ib('entryDel', 'trash', `${hourText(e.time)} 기록 삭제`, `data-id="${e.id}"`)}</div>`).join('') || '<p class="empty">아직 기록이 없어요. 지금 어떤 일이 있었나요?</p>'}
+    <button class="addline" data-act="newEntry" data-date="${d}">${icon('plus')} 기록 추가</button>`)
+    + foldCard('past', `다른 해의 ${+d.slice(5, 7)}월 ${+d.slice(8)}일`, past.length ? past.map(p => p.slice(0, 4) + '년').join(' · ') : '기록 없음', past.map(p => { const m = mainEmotion(p); return `<div class="year"><div class="yh">${m ? emoFace(m, 30) : ''}<b>${p.slice(0, 4)}년</b><small>${DOW[dow(p)]}요일${m ? ' · ' + esc(m.name) : ''}</small></div>
+      ${entriesOf(p).map(e => `<div class="old"><time>${hourText(e.time)}</time><div class="grow">${e.text ? `<div class="body">${esc(e.text)}</div>` : ''}<div class="chips">${actChips(e)}${emoChips(e.emos)}</div></div></div>`).join('')}</div>`; }).join('') || '<p class="empty">해가 바뀌면 같은 날의 내가 여기에 나타나요.</p>');
 }
 
 // 기상·취침 시각. 숫자만 적으면 되고, 휴대폰에서는 숫자 자판이 뜹니다.
 function sleepCard(d) {
   if (sleepHidden()) return '';
-  return `<section class="card"><h3>기상 · 취침</h3><div class="sleep">${Object.keys(SLEEP).map(k => {
+  const sum = Object.keys(SLEEP).filter(k => sleepAt(k, d)).map(k => `${SLEEP[k][1]} ${clockText(sleepAt(k, d))}`).join(' · ') || '기록 없음';
+  return foldCard('sleep', '기상 · 취침', sum, `<div class="sleep">${Object.keys(SLEEP).map(k => {
     const t = sleepAt(k, d);
     return `<div><label>${SLEEP[k][1]} 시간<input data-sleep="${k}" data-date="${d}" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" maxlength="5" placeholder="${k === 'wake' ? '0630' : '2330'}" value="${t}"></label><button class="ampm" data-act="ampm" data-v="${k}" data-date="${d}" ${t ? '' : 'hidden'}>${t ? ampmText(t) : ''}</button></div>`;
-  }).join('')}</div><p class="hint">숫자만 적어도 돼요. 0630은 오전 6시 30분, 2330은 오후 11시 30분이에요. 취침에는 이날 밤에 잠든 시각을 적어요.</p></section>`;
+  }).join('')}</div><p class="hint">숫자만 적어도 돼요. 0630은 오전 6시 30분, 2330은 오후 11시 30분이에요. 취침에는 이날 밤에 잠든 시각을 적어요.</p>`);
 }
 const ampmText = t => `<b>${clockText(t)}</b> <span>오전/오후 바꾸기</span>`;
 
@@ -340,6 +352,7 @@ const V = {
       ['목표 반복하기', '<b>더보기 → 목표 반복 관리</b>에서 매월 정한 날짜, 말일, 주중, 주말, 2주·4주마다, 몇 달마다처럼 되풀이할 목표를 정해 두세요. 규칙을 바꾸거나 멈춰도 지난 기록은 남아요.'],
       ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 끝 얼굴은 마지막에 느낀 감정이에요. 둘이 같으면 하나만 보여요. 같은 횟수로 느낀 감정이 여럿이면 세 개까지 보여요(좁은 화면은 두 개). 칸의 색은 가장 많이 느낀 감정의 색이고, 다른 감정의 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
       ['기상·취침 시간', '날짜를 열고 숫자만 적으면 돼요. 취침에는 그날 밤에 잠든 시각을 적어요. 통계에서 평균과 수면 시간을 볼 수 있어요. 필요 없으면 <b>더보기 → 기능</b>에서 숨기세요.'],
+      ['칸 접기', '하루 기록에서 <b>오늘 할 일</b>, <b>기상 · 취침</b> 같은 이름을 누르면 한 줄 요약으로 접혀요. 다시 누르면 펴지고, 접은 상태는 이 기기에 기억돼요.'],
       ['이벤트', '날짜를 열고 할 일 칸 아래의 <b>이벤트 + 추가</b>를 누르세요. 생일과 기념일은 해마다 나오게 할 수 있어요. 달력에서는 날짜 칸 오른쪽 위에 작은 그림으로 보여요.'],
       ['월경 · 배란 주기', '<b>더보기 → 기능</b>에서 켜면 할 일 칸 아래에 얇은 줄이 생겨요. 시작한 날에 <b>이날 시작</b>, 끝난 날에 <b>이날 끝</b>을 누르세요. 달력의 붉은 줄은 월경, 붉은 점선은 예상 월경, 연한 회색 줄은 배란기예요. 주기는 기록으로 자동 계산하거나 직접 정할 수 있어요. 어림한 값이라 피임이나 진단에는 쓰지 마세요.'],
       ['이동하기', '화면을 옆으로 밀거나 &lt; &gt; 를 누르면 이전·다음으로 넘어가요. 키보드 ← → 도 돼요.'],
@@ -554,6 +567,12 @@ const A = {
     const n = `${pad((+t.slice(0, 2) + 12) % 24)}:${t.slice(3)}`;
     await setSleep(v, date, n);
     b.previousElementSibling.querySelector('input').value = n; b.innerHTML = ampmText(n);
+  },
+  fold(b) {
+    const k = b.dataset.v, f = folds();
+    document.activeElement?.blur?.();   // 적던 시각을 먼저 저장
+    f[k] = !f[k]; localStorage.setItem('mc_fold', JSON.stringify(f));
+    refresh(); $(`[data-act=fold][data-v="${k}"]`, top_()?.el || $('#main'))?.focus({ preventScroll: true });
   },
   evNew(b) { open('event', { name: '', icon: 'cake', date: b.dataset.date, year: true }); },
   evEdit(b) { const p = Store.live('plan').find(x => x.id === b.dataset.id); if (p?.ev) open('event', { id: p.id, c: p.c, ...p.ev, picked: true }); },

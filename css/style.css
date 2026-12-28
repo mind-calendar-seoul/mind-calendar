@@ -265,3 +265,7 @@ input[type=date] { min-height: 46px; }
 .slim .chips { flex-direction: row; margin: 0; } .slim .txt { margin: 0; font-size: 13px; white-space: nowrap; } .slim .act { min-width: 0; text-align: left; } .slim .ib { width: 34px; height: 34px; } .slim .ib .ic { width: 17px; height: 17px; }
 .empty + .slim { margin-top: 4px; } .wd .gic { width: 15px; height: 15px; color: var(--ink); }
 @media (min-width: 640px) { .evs .gic { width: 17px; height: 17px; } .hasev .crown { width: 15px; height: 15px; } .hasev:has(.crown) .evs { top: 13px; } }
+/* 하루 기록의 접히는 칸 */
+.row h3:has(.fold) { flex: 1; min-width: 0; } .fold { display: flex; align-items: center; gap: 5px; width: 100%; padding: 9px 0; margin: -9px 0; font: inherit; text-align: left; } .fold > span { flex: none; }
+.fold > .ic { width: 17px; height: 17px; flex: none; margin-left: -3px; color: var(--sub); } .shut .fold > .ic { transform: rotate(-90deg); }
+.fold small { flex: 1; min-width: 0; margin-left: 6px; text-align: right; font-weight: 400; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fold small .face { display: inline-block; vertical-align: -5px; margin-left: 3px; }
