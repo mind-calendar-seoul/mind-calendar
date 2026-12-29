@@ -275,4 +275,4 @@ input[type=date] { min-height: 46px; }
 .pline.ovul::before { content: ''; position: absolute; left: 50%; top: 0; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #7E8694; }
 .two-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 10px; } .two-in > div { min-width: 0; } .two-in input { width: 100%; }
 .hline ~ .crown { fill: #FFB300; stroke: #6B4A00; }
-.entry > time, .old > time { flex: none; min-width: 62px; }
+.entry > time, .old > time { flex: none; width: 64px; white-space: normal; word-break: keep-all; line-height: 1.4; } .dawn .lab { margin-top: 10px; } .dawn .chips { flex-direction: row; flex-wrap: wrap; }

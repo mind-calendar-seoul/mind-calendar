@@ -11,6 +11,13 @@ const today = () => ymd(new Date());
 // 기록 시간은 분까지 남깁니다('17:05'). 정각은 '오후 5시', 나머지는 '오후 5:05'로 보입니다.
 const nowTime = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const timeText = t => { const h = +t.slice(0, 2), m = t.slice(3); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}${m === '00' ? '시' : ':' + m}`; };
+// 잠들기 전에 자정을 넘겨 그날에 적은 기록은 '다음 날 오전 1시'로 보고 그날의 맨 뒤에 놓습니다.
+// nx = 다음 날 새벽인지(쓰는 사람이 고름). 고르지 않은 예전 기록은 그날이 지난 뒤에 적었으면 다음 날 새벽으로 봅니다.
+const NIGHT = '06:00';
+const isNext = e => e.time < NIGHT && (e.nx ?? ymd(new Date(e.c)) > e.date);
+const clockOf = e => (isNext(e) ? '1' : '0') + e.time;   // 하루 안의 순서. '0' + 그날, '1' + 다음 날 새벽
+const clockName = k => (k[0] === '1' ? '다음 날 ' : '') + timeText(k.slice(1));
+const entryTime = e => clockName(clockOf(e));
 const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return ymd(d); };
 const addMonths = (s, n) => {
   const d = toDate(s), day = d.getDate();
@@ -112,7 +119,7 @@ function cleanItem(r) {
     data = deleted ? {} : {
       date: d.date, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(d.time) ? d.time : '00:00', text: str(d.text, 5000),
       emos: Array.isArray(d.emos) ? [...new Set(d.emos.filter(x => typeof x === 'string'))].slice(0, 50) : [],
-      acts: Array.isArray(d.acts) ? [...new Set(d.acts.filter(x => typeof x === 'string' && /^\w{1,20}$/.test(x)))].slice(0, 30) : [], c: num(d.c),   // acts는 행동 아이콘(ACTS)
+      acts: Array.isArray(d.acts) ? [...new Set(d.acts.filter(x => typeof x === 'string' && /^\w{1,20}$/.test(x)))].slice(0, 30) : [], c: num(d.c), ...(typeof d.nx === 'boolean' && d.time < NIGHT ? { nx: d.nx } : {}),   // nx는 다음 날 새벽. acts는 행동 아이콘(ACTS)
     };
   } else if (r.kind === 'plan') {
     // rep가 있으면 반복 목표(rules.js), 없으면 한 주의 목표. n은 요일 없이 '주 몇 번'
@@ -144,7 +151,7 @@ const Store = {
     this.acct = acct;
     await this.reload();
     // 예전 버전이 모르는 내용을 빼고 저장했을 수 있어, 형식이 바뀌면 서버에서 처음부터 한 번 다시 받습니다.
-    if (await this.meta('fmt') !== 5) { await this.setMeta('cursor', null); await this.setMeta('fmt', 5); }
+    if (await this.meta('fmt') !== 6) { await this.setMeta('cursor', null); await this.setMeta('fmt', 6); }
   },
   async reload() {
     const db = this.db;
@@ -230,7 +237,7 @@ function groupBy(kind, key) {
   });
 }
 // 하루의 기록은 기록 시간 순서로, 같은 시각이면 먼저 적은 것부터 보여 줍니다.
-const byTime = (a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : a.c - b.c || (a.id < b.id ? -1 : 1);
+const byTime = (a, b) => clockOf(a) < clockOf(b) ? -1 : clockOf(a) > clockOf(b) ? 1 : a.c - b.c || (a.id < b.id ? -1 : 1);
 const entriesOf = date => Store.memo('entries_' + date, () => [...(groupBy('entry', 'date').get(date) || [])].sort(byTime));
 // 한 주의 목표(그 주에만 정한 것 + 반복 목표)를 목표 리스트의 순서대로 보여 줍니다.
 const plansOf = date => { const w = weekStart(date); return Store.memo('plans_' + w, () => [...(groupBy('plan', 'week').get(w) || []), ...rulesInWeek(w)].sort((a, b) => (goal(a.goal).o || 0) - (goal(b.goal).o || 0))); };
@@ -243,10 +250,10 @@ const todosOf = date => plansOf(date).filter(p => p.n || p.days.includes(dow(dat
 const marksOf = date => todosOf(date).filter(t => !t.n || t.done);
 const dayWon = date => { const l = marksOf(date); return l.length > 0 && l.every(t => t.done); };
 
-// 하루의 대표 감정: 가장 많이 고른 감정, 같으면 그중 가장 마지막에 입력한 감정
+// 하루의 대표 감정: 가장 많이 고른 감정, 같으면 그중 시간상 가장 마지막 감정
 const mainEmotion = date => emotionStats(entriesOf(date))[0]?.emo || null;
 // 달력 칸에 보일 감정(최대 3개). 가장 많이 느낀 감정 + 마지막 감정이고, 가장 많은 횟수가 여럿이면 그 감정들도 넣습니다.
-// 입력한 순서대로 놓아 오른쪽 끝이 늘 마지막 감정입니다. 칸이 좁으면(max 2) 셋 중 처음과 마지막 감정만. base는 칸의 바탕색이 되는 감정
+// 시간 순서대로 놓아 오른쪽 끝이 늘 마지막 감정입니다. 칸이 좁으면(max 2) 셋 중 처음과 마지막 감정만. base는 칸의 바탕색이 되는 감정
 function dayFaces(date, max = 3) {
   const st = emotionStats(entriesOf(date));
   if (!st.length) return null;
@@ -271,11 +278,11 @@ function rangeOf(kind, date) {
 const entriesIn = (from, to) => [...groupBy('entry', 'date')].filter(([d]) => d >= from && d <= to).sort((a, b) => a[0] < b[0] ? -1 : 1).flatMap(x => entriesOf(x[0]));
 
 // 많이 고른 순서. 횟수가 같으면 마지막에 느낀 감정이 앞에 옵니다(달력, 요약, 통계가 모두 이 순서를 씁니다).
-// 순서 = 날짜, 그다음 먼저 적은 기록부터, 한 기록 안에서는 고른 순서. 기록을 고쳐도 이 순서로 다시 셉니다.
+// 순서 = 날짜, 기록 시간(다음 날 새벽은 맨 뒤), 같은 시각이면 먼저 적은 기록부터, 한 기록 안에서는 고른 순서. 기록을 고쳐도 이 순서로 다시 셉니다.
 function emotionStats(list) {
-  const m = new Map();   // 같은 날 안에서는 입력한 순서. 하루 기록 목록(시간순)과 달리 기록 시간은 보지 않습니다.
+  const m = new Map();
   let i = 0;
-  for (const e of [...list].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.c - b.c || (a.id < b.id ? -1 : 1))) for (const id of e.emos) if (emo(id)) { const s = m.get(id); i++; m.set(id, { n: (s?.n || 0) + 1, first: s?.first || i, last: i }); }
+  for (const e of [...list].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : byTime(a, b))) for (const id of e.emos) if (emo(id)) { const s = m.get(id); i++; m.set(id, { n: (s?.n || 0) + 1, first: s?.first || i, last: i }); }
   return [...m].map(([id, x]) => ({ emo: emo(id), ...x })).sort((a, b) => b.n - a.n || b.last - a.last);
 }
 const zoneCounts = list => { const z = {}; emotionStats(list).forEach(s => z[s.emo.zone] = (z[s.emo.zone] || 0) + s.n); return z; };
@@ -324,13 +331,13 @@ const hasKeyword = (e, w) => { const s = entryWords(e.text); return s.has(w) || 
 /* ---------- 백업 ---------- */
 function makeBackup() {
   const items = [...Store.items.values()].filter(i => i.u > 0).map(({ id, kind, data, u, deleted }) => ({ id, kind, data, u, deleted }));
-  return { app: 'mind-calendar', version: 5, exportedAt: new Date().toISOString(), items };
+  return { app: 'mind-calendar', version: 6, exportedAt: new Date().toISOString(), items };
 }
 function readBackup(text) {
   let j;
   try { j = JSON.parse(text); } catch { throw new Error('백업 파일을 읽을 수 없어요. 파일이 손상되었거나 다른 형식이에요.'); }
   if (j?.app !== 'mind-calendar' || !Array.isArray(j.items)) throw new Error('마음 캘린더 백업 파일이 아니에요.');
-  if (j.version > 5) throw new Error('더 새로운 버전의 앱에서 만든 백업이에요. 앱을 업데이트해 주세요.');
+  if (j.version > 6) throw new Error('더 새로운 버전의 앱에서 만든 백업이에요. 앱을 업데이트해 주세요.');
   const items = j.items.map(cleanItem);
   return { exportedAt: j.exportedAt, items: items.filter(Boolean), bad: items.filter(i => !i).length };
 }
