@@ -17,6 +17,7 @@ const ICON = {
   smile: '<circle cx="12" cy="12" r="8.500"/><path d="M8.500 14q3.500 3.500 7 0M9 9.500v.5M15 9.500v.5"/>', flag: '<path d="M6 21V4h11l-2.500 4L17 12H6"/>',
   help: '<circle cx="12" cy="12" r="8.500"/><path d="M9.500 9.500q.3-2.500 2.600-2.500 2.400 0 2.400 2.200 0 1.500-2.500 2.800v1.500M12 16.500v.3"/>',
   repeat: '<path d="M5 11V9.500a3 3 0 0 1 3-3h10M15 3.500l3 3-3 3M19 13v1.500a3 3 0 0 1-3 3H6M9 20.500l-3-3 3-3"/>', clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', tool: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  store: '<path d="M5 11v8.500h14V11M4 8l1.500-4h13L20 8v1a2.700 2.700 0 0 1-5.300 0 2.700 2.700 0 0 1-5.400 0A2.700 2.700 0 0 1 4 9zM10 19.500V15h4v4.500"/>',
   edit: '<path d="M5 19l1-4L16 5l3 3L9 18z"/>', trash: '<path d="M5 7h14M10 7V4.500h4V7M7 7l1 12.500h8L17 7"/>',
 };
 const icon = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
@@ -53,8 +54,7 @@ function calPage() {
   return `<div class="nav cal">${ib('move', 'left', '이전 ' + unit, 'data-n="-1"')}<h2 aria-live="polite">${label}</h2>${ib('move', 'right', '다음 ' + unit, 'data-n="1"')}</div>
     ${segs('view', [['month', '달력'], ['week', '주'], ['day', '일']], S.view)}
     ${sumBar(...(S.view === 'day' ? [d, d] : rangeOf(S.view, d)), '<button class="today-btn" data-act="goToday">오늘</button>')}
-    ${S.view === 'month' ? monthView(d) : S.view === 'week' ? weekView(d) : `<div class="pad">${dayContent(d)}</div>`}
-    <button class="fab" data-act="newEntry" data-date="${S.view === 'day' ? d : today()}" aria-label="${S.view === 'day' ? '이 날' : '오늘'} 기록 추가">${icon('plus')}</button>`;
+    ${S.view === 'month' ? monthView(d) : S.view === 'week' ? weekView(d) : `<div class="pad">${dayContent(d)}</div>`}`;
 }
 
 // 감정 구슬처럼 두 색이 섞인 무늬. 바탕(칸의 색)은 많이 느낀 감정, 물결은 나머지 감정의 색이고 날짜마다 방향이 다릅니다.
@@ -202,6 +202,24 @@ function trend(from, to, kind) {
     <p class="tip" id="tip">${S.stat.tip ? esc(S.stat.tip) : `막대를 누르면 자세히 보여요. 가장 많은 때 ${max}회`}</p>`;
 }
 
+/* ---------- 스토어 탭 (준비 중. 이 자리에 무엇을 넣을지는 아직 정하지 않음) ---------- */
+function storePage() {
+  return `<header class="top"><span></span><h1>스토어</h1><span></span></header><div class="pad"><section class="card soon">${icon('store')}<b>준비 중이에요</b><p>테마처럼 앱을 꾸밀 수 있는 것들을 준비하고 있어요.</p></section></div>`;
+}
+
+/* ---------- 아래 메뉴: 아이콘 네 개와 가운데 + ---------- */
+const TABS = [['cal', 'cal', '캘린더'], ['stat', 'chart', '통계'], ['store', 'store', '스토어'], ['more', 'more', '더보기']];
+function tabBar() {
+  const tab = ([k, i, n]) => `<button data-act="tab" data-v="${k}" aria-label="${n}" title="${n}" ${S.tab === k ? 'aria-current="page"' : ''}>${icon(i)}</button>`;
+  const other = S.tab === 'cal' && S.view === 'day' && S.date !== today();
+  return TABS.slice(0, 2).map(tab).join('') + `<span class="mid"><button class="fab" data-act="quick" data-date="${other ? S.date : today()}" aria-label="${other ? labelDate(S.date) : '오늘'} 기록 추가">${icon('plus')}</button></span>` + TABS.slice(2).map(tab).join('');
+}
+// + 에서 여는 기상·취침 창에 미리 넣을 시각. 적어 둔 것이 있으면 그것, 없으면 지금이 그럴 만한 때일 때만 지금 시각
+function sleepGuess(k, date) {
+  const now = nowTime(), fits = k === 'wake' ? date === today() && now >= '03:00' && now < '14:00' : date === (now < NIGHT ? addDays(today(), -1) : today()) && (now < NIGHT || now >= '18:00');
+  return sleepAt(k, date) || (fits ? now : '');
+}
+
 /* ---------- 더보기 탭 ---------- */
 const SYNC_TEXT = { idle: '', syncing: '연동하는 중…', ok: '연동됨', offline: '인터넷 연결 없음 · 연결되면 자동으로 연동해요', auth: '다시 로그인해야 연동돼요', error: '연동하지 못했어요. 잠시 뒤 다시 시도해 주세요' };
 function morePage() {
@@ -220,7 +238,7 @@ function morePage() {
 // marks: [그림 위 번호의 가로 %, 세로 %, 설명]. 화면이 바뀌면 그림을 다시 캡처합니다(크기 750x1120).
 const GUIDE = [
   { t: '달력에서 한 달의 마음 보기', marks: [[35, 57, '<b>날짜</b>를 누르면 그날의 기록과 목표가 열려요.'], [96, 51, '왼쪽 얼굴은 <b>많이 느낀 감정</b>, 오른쪽 끝은 <b>마지막 감정</b>이에요.'], [12, 78.4, '아래 그림은 <b>목표</b>예요. 그날 모두 달성하면 왕관이 붙어요.']] },
-  { t: '행동과 감정 기록하기', marks: [[58, 14, '<b>+</b>를 누르면 시간은 자동으로 들어가요.'], [94, 26, '한 일을 <b>눌러서</b> 골라요. 글은 쓰고 싶을 때만 적어요.'], [50, 85, '느낀 <b>감정</b>을 골라요. 여러 개도 괜찮아요.']] },
+  { t: '행동과 감정 기록하기', marks: [[58, 14, '아래 가운데 <b>+</b>에서 <b>기분</b>을 누르면 시간은 자동으로 들어가요.'], [94, 26, '한 일을 <b>눌러서</b> 골라요. 글은 쓰고 싶을 때만 적어요.'], [50, 85, '느낀 <b>감정</b>을 골라요. 여러 개도 괜찮아요.']] },
   { t: '목표 정하기', marks: [[95, 18, '날짜를 열고 <b>목표 추가</b>를 누른 뒤 목표를 골라요.'], [35, 70, '오늘만, 요일마다, 몇 번, 이 주 내내 중에서 골라요.'], [59, 85, '계속할 목표는 <b>매주</b>, 매월 등으로 반복해요.']] },
   { t: '통계로 돌아보기', marks: [[86, 22, '감정이 어떻게 흘러갔는지 색으로 보여요.'], [40, 84, '<b>감정</b>을 누르면 그때 있었던 일을 볼 수 있어요.']], tail: '아래로 내리면 목표 달성 횟수와 수면 시간도 있어요.' },
   { t: '내게 맞게 바꾸기', marks: [[78, 43, '감정과 목표의 이름, 그림을 바꿔요.'], [78, 68, '반복하는 목표를 한곳에서 관리해요.'], [78, 80, '이벤트, 월경 주기 같은 <b>기능</b>을 켜고 꺼요.']], tail: '이 사용법은 <b>사용 도움말</b>에서 다시 볼 수 있어요.' },
@@ -274,6 +292,17 @@ const V = {
       ['sleep', 'clock', '기상 · 취침', '하루 기록에 시간을 적고, 통계에서 평균과 그래프를 봐요'],
       ['period', 'repeat', '월경 · 배란 주기', '시작한 날을 표시하면 다음 예정일과 배란기를 계산해 달력에 줄로 보여요'],
     ].map(([k, i, name, about]) => `<button class="item switch" role="switch" aria-checked="${featOn(k)}" data-act="featShow" data-v="${k}">${icon(i)}<span class="grow"><b>${name}</b><small>${about}</small></span><i></i></button>`).join('')}${periodOn() ? '<button class="btn sub" data-act="pdSet">월경 주기 설정</button>' : ''}<p class="hint">꺼도 이미 적은 기록은 지워지지 않아요. 다시 켜면 그대로 보여요.</p></section>`,
+  },
+  // 가운데 + 를 누르면 뜨는 작은 창
+  quick: {
+    title: o => labelDate(o.date),
+    body: () => `<div class="q3">${[['wake', goalSvg('sun'), '기상 시간'], ['bed', goalSvg('moon'), '취침 시간'], ['mood', icon('smile'), '기분']].map(([k, svg, n]) => `<button data-act="quickGo" data-v="${k}"><i>${svg}</i><span>${n}</span></button>`).join('')}</div>`,
+  },
+  sleepOne: {
+    title: o => SLEEP[o.k][1] + ' 시간',
+    body: o => `${o.pick ? `<p class="lab">${o.k === 'bed' ? '언제 밤인가요?' : '언제 아침인가요?'}</p><div class="chips dayp">${[addDays(today(), -1), today()].map((d, i) => `<button class="pick" aria-pressed="${o.date === d}" data-act="sleepDay" data-v="${d}">${o.k === 'bed' ? ['어젯밤', '오늘 밤'][i] : ['어제', '오늘'][i]} <small>${labelDate(d)}</small></button>`).join('')}</div>` : `<p class="hint">${labelDate(o.date)}의 기록이에요.</p>`}
+      <label class="lab" for="stime">${SLEEP[o.k][1]} 시간</label><input id="stime" type="time" data-bind="t" value="${esc(o.t)}">${o.k === 'bed' ? '<p class="hint">자정을 넘겨 잠들었어도 그날 밤을 골라 주세요.</p>' : ''}`,
+    foot: () => '<button class="btn" data-act="sleepSave">저장</button>',
   },
   event: {
     title: o => o.id ? '이벤트 수정' : '이벤트 추가',
@@ -355,6 +384,7 @@ const V = {
       ['목표 반복하기', '<b>더보기 → 목표 반복 관리</b>에서 매월 정한 날짜, 말일, 주중, 주말, 2주·4주마다, 몇 달마다처럼 되풀이할 목표를 정해 두세요. 규칙을 바꾸거나 멈춰도 지난 기록은 남아요.'],
       ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 끝 얼굴은 시간상 가장 마지막 감정이에요. 둘이 같으면 하나만 보여요. 같은 횟수로 느낀 감정이 여럿이면 세 개까지 보여요(좁은 화면은 두 개). 칸의 색은 가장 많이 느낀 감정의 색이고, 다른 감정의 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
       ['기상·취침 시간', '날짜를 열고 숫자만 적으면 돼요. 취침에는 그날 밤에 잠든 시각을 적어요. 통계에서 평균과 수면 시간을 볼 수 있어요. 필요 없으면 <b>더보기 → 기능</b>에서 숨기세요.'],
+      ['+ 버튼', '화면 아래 가운데의 <b>+</b>를 누르면 <b>기상 시간</b>, <b>취침 시간</b>, <b>기분</b>을 바로 적을 수 있어요. 기상·취침을 숨겨 두었으면 기분 기록이 바로 열려요.'],
       ['칸 접기', '하루 기록에서 <b>오늘 할 일</b>, <b>기상 · 취침</b> 같은 이름을 누르면 한 줄 요약으로 접혀요. 다시 누르면 펴지고, 접은 상태는 이 기기에 기억돼요.'],
       ['이벤트', '날짜를 열고 할 일 칸 아래의 <b>이벤트 + 추가</b>를 누르세요. 생일과 기념일은 해마다 나오게 할 수 있고, 여행처럼 여러 날이면 <b>끝나는 날</b>도 정하세요. 달력에서 날짜 숫자 위에 노란 형광펜 줄로 이어져요. 달력에서는 날짜 칸 오른쪽 위에 작은 그림으로 보여요.'],
       ['월경 · 배란 주기', '<b>더보기 → 기능</b>에서 켜면 할 일 칸 아래에 얇은 줄이 생겨요. 시작한 날에 <b>이날 시작</b>, 끝난 날에 <b>이날 끝</b>을 누르세요. 달력의 붉은 줄은 월경, 붉은 점선은 예상 월경, 연한 회색 줄은 배란기, 그 위의 진한 회색 점은 배란 예상일이에요. 배란 예상일은 다음 월경 예정일 14일 전, 배란기는 그 5일 전부터 3일 뒤까지로 계산해요. 주기는 기록으로 자동 계산하거나 직접 정할 수 있어요. 어림한 값이라 피임이나 진단에는 쓰지 마세요.'],
@@ -393,7 +423,7 @@ function emoBoard(o) {
 let guard = false; // 휴대폰의 뒤로 가기 버튼으로 창을 닫기 위한 표시
 function open(type, props = {}) {
   const o = { type, ...props, from: document.activeElement, el: document.createElement('div') };
-  o.el.className = 'ov ' + (V[type].page ? 'page' : 'sheet');
+  o.el.className = 'ov ' + (V[type].page ? 'page' : 'sheet') + (type === 'quick' ? ' quick' : '');
   o.el.setAttribute('role', 'dialog'); o.el.setAttribute('aria-modal', 'true'); o.el.tabIndex = -1;
   OV.push(o); $('#ov').append(o.el); draw(o); layer();
   o.el.focus({ preventScroll: true });
@@ -430,8 +460,8 @@ function refresh() {
   document.body.dataset.screen = S.screen;
   if (S.screen === 'app') {
     // 기상·취침 시각을 적는 중에는 다시 그리지 않습니다.
-    if (!document.activeElement?.matches('#main [data-sleep]')) main.innerHTML = { cal: calPage, stat: statPage, more: morePage }[S.tab]();
-    $('#tabs').innerHTML = [['cal', 'cal', '캘린더'], ['stat', 'chart', '통계'], ['more', 'more', '더보기']].map(([k, i, n]) => `<button data-act="tab" data-v="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${icon(i)}<span>${n}</span></button>`).join('');
+    if (!document.activeElement?.matches('#main [data-sleep]')) main.innerHTML = { cal: calPage, stat: statPage, store: storePage, more: morePage }[S.tab]();
+    $('#tabs').innerHTML = tabBar();
   } else main.innerHTML = S.screen === 'login' ? loginPage() : '';
   // 글을 쓰고 있는 창은 다시 그리지 않습니다(한글 입력이 끊기지 않게).
   OV.forEach(o => { if (!(o.el.contains(document.activeElement) && document.activeElement.matches('input,textarea,select'))) draw(o); });
@@ -615,6 +645,20 @@ const A = {
     await Store.put('plan', 'set_period', { pset: { cycle, days, auto: o.auto }, c: 0 }); close(o);
   },
   async featShow(b) { const k = b.dataset.v, on = featOn(k); await (k === 'period' ? Store.put('check', 'set_show_period', { done: !on }) : Store.put('check', 'set_hide_' + k, { done: on })); refresh(); $(`[data-act=featShow][data-v="${k}"]`, top_()?.el)?.focus({ preventScroll: true }); },
+  quick(b) { if (sleepHidden()) return A.newEntry(b); $('#toast').classList.remove('on'); open('quick', { date: b.dataset.date }); },
+  quickGo(b) {
+    const { date } = top_(), k = b.dataset.v, pick = date === today();
+    close();
+    if (k === 'mood') return A.newEntry({ dataset: { date } });
+    const d = pick && k === 'bed' && nowTime() < '18:00' ? addDays(date, -1) : date;   // 저녁 전에 적는 취침은 어젯밤
+    open('sleepOne', { k, date: d, pick, t: sleepGuess(k, d) });
+  },
+  sleepDay(b) { const o = top_(); o.date = b.dataset.v; if (!o.touched) o.t = sleepGuess(o.k, o.date); draw(o); },
+  async sleepSave() {
+    const o = top_();
+    if (!o.t) return toast('시간을 골라 주세요.');
+    await setSleep(o.k, o.date, o.t); close(o); toast(`${labelDate(o.date)} ${SLEEP[o.k][1]} ${clockText(o.t)}`);
+  },
   newEntry(b) { open('entry', { date: b.dataset.date, time: nowTime(), text: '', emos: [], acts: [] }); },
   entryEdit(b) { const e = Store.live('entry').find(x => x.id === b.dataset.id); if (e) open('entry', { ...e, emos: [...e.emos], acts: [...(e.acts || [])] }); },
   actPick(b) { const o = top_(), id = b.dataset.id; o.acts = o.acts.includes(id) ? o.acts.filter(x => x !== id) : [...o.acts, id]; touch(o); },
