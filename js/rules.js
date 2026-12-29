@@ -105,6 +105,8 @@ const sleepAt = (k, date) => Store.items.get(SLEEP[k][0] + date)?.data.t || '';
 const setSleep = (k, date, t) => Store.put('check', SLEEP[k][0] + date, { done: false, t });
 const isHidden = k => !!Store.items.get('set_hide_' + k)?.data.done;
 const sleepHidden = () => isHidden('sleep');
+// 지금 누른 기상·취침이 들어갈 날짜. 낮 12시 전의 취침은 전날 밤에 잠든 것으로 봅니다.
+const sleepDate = (k, day, time) => k === 'bed' && time < '12:00' ? addDays(day, -1) : day;
 // 숫자만 적어도 시각으로 읽습니다: 7 → 07:00, 630 → 06:30, 2330 → 23:30
 function readTime(s) {
   const n = s.replace(/\D/g, '');

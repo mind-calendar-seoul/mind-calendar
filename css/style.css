@@ -283,5 +283,4 @@ input[type=date] { min-height: 46px; }
 .quick { align-items: flex-end !important; background: rgba(25, 30, 40, .3); } .quick .panel { width: auto; margin-bottom: calc(92px + var(--safe-b)); border-radius: 22px !important; box-shadow: 0 8px 28px rgba(20, 40, 60, .25); }
 .quick .top { display: block; min-height: 0; padding: 14px 20px 0; } .quick .top h1 { font-size: 14px; } .quick .top > :not(h1) { display: none; } .quick .ovb { padding: 10px 14px 16px; }
 .q3 { display: flex; gap: 6px; } .q3 button { width: 84px; text-align: center; font-size: 13px; padding: 6px 0; border-radius: 14px; } .q3 i { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 6px; border-radius: 50%; background: var(--ac-soft); color: var(--ac-deep); } .q3 svg { width: 28px; height: 28px; }
-.chips.dayp { flex-direction: row; flex-wrap: wrap; }
 .soon { text-align: center; padding: 44px 20px; color: var(--sub); } .soon .ic { width: 44px; height: 44px; stroke-width: 1.4; color: var(--ac-deep); display: block; margin: 0 auto 12px; } .soon b { color: var(--ink); font-size: 16px; } .soon p { margin-top: 6px; font-size: 14px; }
