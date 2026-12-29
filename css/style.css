@@ -237,8 +237,8 @@ input[type=date] { min-height: 46px; }
 .tp path { vector-effect: non-scaling-stroke; } .tp .g { stroke: var(--line); } .tp .a { stroke-dasharray: 4 4; } .tp .a.bed { stroke: var(--bed); } .tp .a.wake { stroke: var(--wake); }
 .tp button { position: absolute; top: 0; height: 100%; } .tp button:hover { background: rgba(31, 107, 146, .07); }
 .tp i { position: absolute; left: 50%; width: min(100% - 2px, 20px); transform: translateX(-50%); } .tp .span { background: #CBD4F0; border-radius: 3px; }
-.tp i.bed, .tp i.wake { height: 5px; border-radius: 3px; background: var(--bed); } .tp i.wake { background: var(--wake); margin-top: -5px; }
-.tp button small { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); font-size: 11px; white-space: nowrap; } .tchart .tip { min-height: 44px; }
+.tp i.bed, .tp i.wake { height: 5px; border-radius: 3px; background: var(--bed); } .tp i.bed { margin-top: -5px; } .tp i.wake { background: var(--wake); }
+.tp button small { position: absolute; top: calc(100% + 5px); left: 50%; transform: translateX(-50%); font-size: 11px; white-space: nowrap; } .tchart .tip { min-height: 44px; white-space: pre-line; line-height: 1.7; } .tchart .tip.on { color: var(--ink); } .tchart .tip.on::first-line { font-weight: 700; }
 /* 그림 사용법: 그림은 남는 높이에 맞춰 줄어듭니다 */
 .guide { max-width: 460px; margin: auto; } .guide h2 { text-align: center; margin-bottom: 10px; }
 .gshot { position: relative; margin: auto; aspect-ratio: 750 / 1120; width: min(100%, max(200px, (100dvh - 345px) * .67)); }

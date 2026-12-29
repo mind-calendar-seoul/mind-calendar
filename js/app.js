@@ -161,26 +161,26 @@ function goalRow({ goal: g, total, done }) {
   return `<div class="grow-row"><div class="gh"><span class="gi">${goalSvg(g.icon)}</span><span class="grow">${esc(g.name)}</span><b>${done}/${total}회</b></div>
     ${n > 62 ? `<span class="gline"><i style="width:${done / n * 100}%"></i></span>` : `<span class="gcells${n > 31 ? ' many' : ''}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < done ? 'on' : ''}"></i>`).join('')}</span>`}</div>`;
 }
-// 수면 그래프. 막대의 위 끝이 취침, 아래 끝이 기상이라 길이가 수면 시간입니다. 점선은 평균, 연간은 달마다의 평균입니다.
+// 수면 그래프. 막대의 위 끝이 기상, 아래 끝이 취침이라(아래에서 위로 시간이 흐름) 길이가 수면 시간입니다. 점선은 평균, 연간은 달마다의 평균입니다.
 function sleepChart(from, to, kind) {
   const all = sleepStats(from, to), year = kind === 'year';
   if (all.bed === null && all.wake === null) return '<p class="empty">이 기간에 적은 기상·취침 시간이 없어요.</p>';
   const pts = periods(from, to, kind).map(([a, b, l, t]) => {
-    const x = sleepStats(a, b), at = (k, name) => `${name} ${x[k] === null ? '기록 없음' : minText(x[k])}`;
-    return { ...x, l, say: `${t}${year ? ' 평균' : ''} · ` + (x.bed === null && x.wake === null ? '기록 없음' : `${at('bed', '취침')} → ${at('wake', '기상')}${x.span === null ? '' : ` · 수면 ${spanText(x.span)}`}`) };
+    const x = sleepStats(a, b), at = (k, name) => `${name} ${x[k] === null ? '기록 없음' : minText(x[k])}`.replaceAll(' ', '\u00a0');   // 줄은 항목 사이에서만 바뀝니다.
+    return { ...x, l, say: `${t}${year ? ' 평균' : ''}\n` + (x.bed === null && x.wake === null ? '기록 없음' : `${at('bed', '취침')} · ${at('wake', '기상')}${x.span === null ? '' : ` · 수면\u00a0${spanText(x.span).replaceAll(' ', '\u00a0')}`}`) };
   });
   const vs = pts.flatMap(p => [p.bed, p.wake]).filter(v => v !== null), min = Math.min(...vs), max = Math.max(...vs);
   const step = [60, 120, 180, 240, 360].find(s => (Math.ceil((max + 10) / s) - Math.floor((min - 10) / s)) <= 5) || 480;
-  const lo = Math.floor((min - 10) / step) * step, hi = Math.ceil((max + 10) / step) * step, y = v => ((v - lo) / (hi - lo) * 100).toFixed(2);
+  const lo = Math.floor((min - 10) / step) * step, hi = Math.ceil((max + 10) / step) * step, y = v => ((hi - v) / (hi - lo) * 100).toFixed(2);
   const ticks = Array.from({ length: (hi - lo) / step + 1 }, (_, i) => lo + i * step);
   const line = k => all[k] === null ? '' : `<path class="a ${k}" d="M0 ${y(all[k])}H100"/>`;
   const head = (k, name, v) => `<div class="${k}"><span>${name}</span><b>${v}</b></div>`;
-  return `<div class="tchart"><div class="th">${head('bed', '평균 취침', all.bed === null ? '-' : minText(all.bed))}${head('wake', '평균 기상', all.wake === null ? '-' : minText(all.wake))}${head('span', '평균 수면', all.span === null ? '-' : spanText(all.span))}</div>
+  return `<div class="tchart"><div class="th">${head('wake', '평균 기상', all.wake === null ? '-' : minText(all.wake))}${head('bed', '평균 취침', all.bed === null ? '-' : minText(all.bed))}${head('span', '평균 수면', all.span === null ? '-' : spanText(all.span))}</div>
     <div class="tbox"><div class="ty">${ticks.map(v => `<small style="top:${y(v)}%">${minText((v + 2880) % 1440).replace(':00', '시')}</small>`).join('')}</div>
     <div class="tp"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="${ticks.map(v => `M0 ${y(v)}H100`).join('')}"/></svg>
-    ${pts.map((p, i) => `<button data-act="tip" data-tip="${p.say}" aria-label="${p.say}" style="left:${i / pts.length * 100}%;width:${100 / pts.length}%">${p.bed !== null && p.wake !== null && p.wake > p.bed ? `<i class="span" style="top:${y(p.bed)}%;height:${y(p.wake) - y(p.bed)}%"></i>` : ''}${['bed', 'wake'].map(k => p[k] === null ? '' : `<i class="${k}" style="top:${y(p[k])}%"></i>`).join('')}<small>${p.l}</small></button>`).join('')}
+    ${pts.map((p, i) => `<button data-act="tip" data-tip="${p.say}" aria-label="${p.say}" style="left:${i / pts.length * 100}%;width:${100 / pts.length}%">${p.bed !== null && p.wake !== null && p.wake > p.bed ? `<i class="span" style="top:${y(p.wake)}%;height:${y(p.bed) - y(p.wake)}%"></i>` : ''}${['bed', 'wake'].map(k => p[k] === null ? '' : `<i class="${k}" style="top:${y(p[k])}%"></i>`).join('')}<small>${p.l}</small></button>`).join('')}
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${line('bed')}${line('wake')}</svg></div></div>
-    <p class="tip">${year ? '막대가 길수록 오래 잔 달이에요.' : '막대가 길수록 오래 잔 날이에요. 전날 밤의 취침부터 그날 아침의 기상까지예요.'} 누르면 자세히 보여요.</p></div>`;
+    <p class="tip">${year ? '막대가 길수록 오래 잔 달이에요.' : '막대가 길수록 오래 잔 날이에요. 아래 끝이 전날 밤의 취침, 위 끝이 그날 아침의 기상이에요.'} 누르면 자세히 보여요.</p></div>`;
 }
 // 그래프의 칸 나누기: [시작, 끝, 아래 글자, 읽는 이름]
 function periods(from, to, kind) {
@@ -671,7 +671,7 @@ const A = {
   statMove(b) { const s = S.stat, n = +b.dataset.n; Object.assign(s, { date: s.kind === 'week' ? addDays(s.date, 7 * n) : addMonths(s.date.slice(0, 8) + '01', s.kind === 'year' ? 12 * n : n), open: null, word: null, tip: null }); refresh(); },
   statOpen(b) { const s = S.stat; s.open = s.open === b.dataset.id ? null : b.dataset.id; s.word = null; refresh(); },
   statWord(b) { const s = S.stat; s.word = s.word === b.dataset.v ? null : b.dataset.v; refresh(); },
-  tip(b) { const own = b.closest('.tchart'); if (own) { $('.tip', own).textContent = b.dataset.tip; return; } S.stat.tip = b.dataset.tip; $('#tip').textContent = b.dataset.tip; },
+  tip(b) { const own = b.closest('.tchart'); if (own) { const p = $('.tip', own); p.textContent = b.dataset.tip; p.classList.add('on'); return; } S.stat.tip = b.dataset.tip; $('#tip').textContent = b.dataset.tip; },
 
   async guest() { const first = !localStorage.getItem('mc_guest'); await Store.open('guest'); localStorage.setItem('mc_guest', '1'); S.screen = 'app'; refresh(); if (first) firstGuide(); },
   toLogin() { while (OV.length) close(); Object.assign(S.auth, { mode: 'in', err: '', msg: '' }); S.screen = 'login'; refresh(); },
