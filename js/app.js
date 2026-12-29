@@ -212,7 +212,7 @@ const TABS = [['cal', 'cal', '캘린더'], ['stat', 'chart', '통계'], ['store'
 function tabBar() {
   const tab = ([k, i, n]) => `<button data-act="tab" data-v="${k}" aria-label="${n}" title="${n}" ${S.tab === k ? 'aria-current="page"' : ''}>${icon(i)}</button>`;
   const other = S.tab === 'cal' && S.view === 'day' && S.date !== today();
-  return TABS.slice(0, 2).map(tab).join('') + `<span class="mid"><button class="fab" data-act="quick" data-date="${other ? S.date : ''}" aria-label="${other ? labelDate(S.date) : '오늘'} 기록 추가">${icon('plus')}</button></span>` + TABS.slice(2).map(tab).join('');
+  return TABS.slice(0, 2).map(tab).join('') + `<span class="mid"><button class="fab" aria-expanded="${quickOn()}" data-act="quick" data-date="${other ? S.date : ''}" aria-label="${other ? labelDate(S.date) : '오늘'} 기록 추가">${icon('plus')}</button></span>` + TABS.slice(2).map(tab).join('');
 }
 /* ---------- 더보기 탭 ---------- */
 const SYNC_TEXT = { idle: '', syncing: '연동하는 중…', ok: '연동됨', offline: '인터넷 연결 없음 · 연결되면 자동으로 연동해요', auth: '다시 로그인해야 연동돼요', error: '연동하지 못했어요. 잠시 뒤 다시 시도해 주세요' };
@@ -418,7 +418,7 @@ let guard = false; // 휴대폰의 뒤로 가기 버튼으로 창을 닫기 위�
 function open(type, props = {}) {
   const o = { type, ...props, from: document.activeElement, el: document.createElement('div') };
   o.el.className = 'ov ' + (V[type].page ? 'page' : 'sheet') + (type === 'quick' ? ' quick' : '');
-  o.el.setAttribute('role', 'dialog'); o.el.setAttribute('aria-modal', 'true'); o.el.tabIndex = -1;
+  o.el.setAttribute('role', 'dialog'); o.el.setAttribute('aria-modal', String(type !== 'quick')); o.el.tabIndex = -1;
   OV.push(o); $('#ov').append(o.el); draw(o); layer();
   o.el.focus({ preventScroll: true });
   if (!guard) { history.pushState({ mc: 1 }, ''); guard = true; }
@@ -431,7 +431,13 @@ function close(o = OV.at(-1)) {
   refresh();
   if (o.from?.isConnected) o.from.focus({ preventScroll: true }); else (OV.at(-1)?.el || $('#main')).focus({ preventScroll: true });
 }
-function layer() { $('#app').inert = OV.length > 0; OV.forEach((o, i) => { o.el.inert = i < OV.length - 1; }); }
+// + 창만 열려 있을 때는 아래 메뉴를 그대로 쓸 수 있습니다. + 를 다시 누르면 닫힙니다.
+const quickOn = () => OV.length === 1 && OV[0].type === 'quick';
+function layer() {
+  const q = quickOn();
+  $('#app').inert = OV.length > 0 && !q; $('#main').inert = q; document.body.classList.toggle('quick-on', q); $('.fab')?.setAttribute('aria-expanded', q);
+  OV.forEach((o, i) => { o.el.inert = i < OV.length - 1; });
+}
 function draw(o) {
   const v = V[o.type], y = $('.ovb', o.el)?.scrollTop || 0;
   o.el.innerHTML = `<div class="panel"><header class="top">${v.page ? ib('back', 'left', '뒤로') : '<span></span>'}<h1>${esc(v.title(o))}</h1>${v.page ? '<span></span>' : ib('back', 'x', '닫기')}</header><div class="ovb">${v.body(o)}</div>${v.foot ? `<footer>${v.foot(o)}</footer>` : ''}</div>`;
@@ -525,7 +531,7 @@ async function removeItem(id, title, text, inEditor) {
 function moveCal(n) { S.date = S.view === 'month' ? addMonths(S.date.slice(0, 8) + '01', n) : addDays(S.date, S.view === 'week' ? 7 * n : n); refresh(); $('#main').scrollTop = 0; }
 
 const A = {
-  tab(b) { S.tab = b.dataset.v; refresh(); $('#main').scrollTop = 0; },
+  tab(b) { if (quickOn()) close(); S.tab = b.dataset.v; refresh(); $('#main').scrollTop = 0; },
   view(b) { S.view = b.dataset.v; const t = today(); if (S.view !== 'month' && S.date.slice(0, 7) === t.slice(0, 7)) S.date = t; refresh(); },
   move(b) { moveCal(+b.dataset.n); },
   goToday() { S.date = today(); refresh(); },
@@ -645,7 +651,7 @@ const A = {
     await Store.put('plan', 'set_period', { pset: { cycle, days, auto: o.auto }, c: 0 }); close(o);
   },
   async featShow(b) { const k = b.dataset.v, on = featOn(k); await (k === 'period' ? Store.put('check', 'set_show_period', { done: !on }) : Store.put('check', 'set_hide_' + k, { done: on })); refresh(); $(`[data-act=featShow][data-v="${k}"]`, top_()?.el)?.focus({ preventScroll: true }); },
-  quick(b) { hideToast(); open('quick', { date: b.dataset.date || moodDate() }); },
+  quick(b) { if (quickOn()) return close(); hideToast(); open('quick', { date: b.dataset.date || moodDate() }); },
   async undo() { const f = undoFn; hideToast(); if (f) { await f(); refresh(); toast('취소했어요.'); } },
   // 감정을 누르면 지금 시각으로 바로 저장합니다. 다른 날을 보고 있으면 시간을 고를 수 있게 기록 창을 엽니다.
   async quickMood(b) {

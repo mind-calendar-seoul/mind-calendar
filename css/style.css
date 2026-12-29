@@ -280,10 +280,13 @@ input[type=date] { min-height: 46px; }
 .entry > time, .old > time { flex: none; width: 64px; white-space: normal; word-break: keep-all; line-height: 1.4; } .dawn .lab { margin-top: 10px; } .dawn .chips { flex-direction: row; flex-wrap: wrap; }
 /* 마지막 줄 가운데 칸은 + 에 가리지 않게 아래를 비웁니다. */
 .grid.body > .cell:nth-last-child(4) { padding-bottom: 33px; }
-/* + 창: 기상, 취침과 모든 감정이 한 화면에 들어오게 화면 높이에 맞춰 줄입니다. */
-.quick .top { min-height: 44px; } .quick .ovb { padding-bottom: calc(12px + var(--safe-b)); }
-.quick .panel { max-height: calc(98% - var(--safe-t)); }
-.quick .board { --rh: clamp(47px, calc((100vh - 204px - var(--safe-t) - var(--safe-b)) / 8), 64px); } .quick .zone .face { width: calc(var(--rh) - 23px); height: calc(var(--rh) - 23px); } .quick .zone button { padding: 1px 0; gap: 1px; } .quick .gem .n3 .face, .quick .gem .n4 .face { width: calc(var(--rh) - 30px); height: calc(var(--rh) - 30px); }
-.q2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 -10px 8px; } .q2 button { display: flex; align-items: center; justify-content: center; gap: 7px; height: 44px; border-radius: 12px; background: var(--ac-soft); color: var(--ac-deep); font-weight: 700; }
+/* + 창: 메뉴 위에 뜨는 작은 카드. 기상, 취침과 모든 감정이 한눈에 들어오게 화면 높이에 맞춰 줄입니다. */
+.quick { align-items: flex-end !important; background: rgba(25, 30, 40, .3); }
+.quick .panel { width: calc(100% - 28px); max-width: 380px; margin-bottom: calc(84px + var(--safe-b)); max-height: calc(100% - 96px - var(--safe-t) - var(--safe-b)); border-radius: 20px !important; box-shadow: 0 8px 28px rgba(20, 40, 60, .25); }
+.quick .top { display: block; min-height: 0; padding: 10px 16px 0; } .quick .top h1 { font-size: 13px; line-height: 18px; } .quick .top > :not(h1), .quick .zone h4 { display: none; } .quick .ovb { padding: 8px 10px 10px; }
+.quick .board { --rh: clamp(42px, calc((100vh - 330px - var(--safe-t) - var(--safe-b)) / 8), 50px); column-gap: 4px; margin: 0; } .quick .zone.red, .quick .zone.yellow { padding: 4px 2px 0; } .quick .zone.blue, .quick .zone.green { padding: 0 2px 4px; }
+.quick .zone button { padding: 1px 0; gap: 0; border-width: 1px; font-size: 10.5px; } .quick .zone .face { width: calc(var(--rh) - 19px); height: calc(var(--rh) - 19px); }
+.q2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; } .q2 button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border-radius: 11px; background: var(--ac-soft); color: var(--ac-deep); font-size: 14px; font-weight: 700; }
+.quick-on #tabs { z-index: 6; } #tabs .fab .ic { transition: transform .15s; } .quick-on #tabs .fab .ic { transform: rotate(45deg); }
 #toast.act { pointer-events: auto; padding-block: 0; display: flex; align-items: center; } #toast button { color: var(--ac); font-weight: 700; padding: 11px 4px 11px 14px; }
 .soon { text-align: center; padding: 44px 20px; color: var(--sub); } .soon .ic { width: 44px; height: 44px; stroke-width: 1.4; color: var(--ac-deep); display: block; margin: 0 auto 12px; } .soon b { color: var(--ink); font-size: 16px; } .soon p { margin-top: 6px; font-size: 14px; }
