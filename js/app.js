@@ -57,7 +57,7 @@ function calPage() {
     <button class="fab" data-act="newEntry" data-date="${S.view === 'day' ? d : today()}" aria-label="${S.view === 'day' ? '이 날' : '오늘'} 기록 추가">${icon('plus')}</button>`;
 }
 
-// 감정 구슬처럼 두 색이 섞인 무늬. 바탕(칸의 색)은 마지막 감정, 물결은 많이 느낀 감정의 색이고 날짜마다 방향이 다릅니다.
+// 감정 구슬처럼 두 색이 섞인 무늬. 바탕(칸의 색)은 많이 느낀 감정, 물결은 나머지 감정의 색이고 날짜마다 방향이 다릅니다.
 // 바탕색 위에 섞이는 색 한두 가지
 const marble = (colors, date) => { const [a, b = a] = colors.map(safeColor); return `<svg class="marble" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="color:${a}"><g transform="rotate(${+date.slice(8) * 67 % 360} 50 50)">
   <path d="M-40 18C-8 -6 14 40 46 22S92 -8 142 20V52C104 34 92 66 58 54S10 28 -40 58Z"/><path style="color:${b}" d="M-40 84C-6 62 22 104 54 82S100 74 142 92V122H-40Z"/><path class="thin" style="color:${b}" d="M-40 70C2 46 30 86 62 66S112 58 142 74"/><path class="lite" d="M-40 8C0 -14 18 30 50 12S100 -14 142 8M-40 64C0 40 26 78 60 60S108 48 142 64"/></g></svg>`; };
@@ -67,12 +67,12 @@ function monthView(date) {
   let cells = '';
   for (let d = weekStart(from), end = addDays(weekStart(to), 6); d <= end; d = addDays(d, 1)) {
     const f = dayFaces(d, max), n = f?.emos.length, marks = marksOf(d), won = dayWon(d), out = d < from || d > to, all = eventsOn(d), sp = spanOn(d);
-    // 여러 날 이벤트는 아래쪽 줄로 잇고, 그림은 첫날과 줄이 바뀌는 일요일에만
+    // 여러 날 이벤트는 날짜 숫자 위에 노란 형광펜 줄로 잇고, 그림은 첫날과 줄이 바뀌는 일요일에만
     const long = all.filter(isLong), evs = all.filter(p => p.span.start === d || dow(d) === 0);
     const mix = f ? [...new Set(f.emos.map(e => e.color))].filter(c => c !== f.base.color) : [];
     const say = [labelDate(d), f && '감정 ' + f.emos.map(e => e.name).join(', '), marks.length && `목표 ${marks.length}개 중 ${marks.filter(t => t.done).length}개 완료`, won && '모두 달성', ...all.map(p => eventText(p, d)), sp && periodText(d)].filter(Boolean).join(', ');
     cells += `<button class="cell d${dow(d)}${out ? ' out' : ''}${d === today() ? ' now' : ''}${evs.length ? ' hasev' : ''}" data-act="day" data-date="${d}" aria-label="${esc(say)}"${f ? ` style="--c:${safeColor(f.base.color)}"` : ''}>
-      ${mix.length ? marble(mix, d) : ''}${long.length ? `<span class="eline${long.every(p => p.span.start === d) ? ' first' : ''}${long.every(p => p.span.end === d) ? ' last' : ''}"></span>` : ''}${sp ? `<span class="pline ${sp.k}${sp.soon ? ' soon' : ''}${sp.start === d ? ' first' : ''}${sp.end === d ? ' last' : ''}"></span>` : ''}<span class="num">${+d.slice(8)}</span>${evs.length ? `<span class="evs">${evs.slice(0, max - 1).map(p => evSvg(p.ev.icon)).join('')}</span>` : ''}${won ? CROWN : ''}<span class="mid${n > 1 ? ' two' : ''}${n > 2 ? ' three' : ''}">${f && !noEmo ? f.emos.map(e => emoFace(e)).join('') : ''}</span>${noGoal ? '' : goalDots(marks)}</button>`;
+      ${mix.length ? marble(mix, d) : ''}${long.length ? `<span class="hline${long.every(p => p.span.start === d) ? ' first' : ''}${long.every(p => p.span.end === d) ? ' last' : ''}"></span>` : ''}${sp ? `<span class="pline ${sp.k}${sp.soon ? ' soon' : ''}${sp.start === d ? ' first' : ''}${sp.end === d ? ' last' : ''}${sp.day === d ? ' ovul' : ''}"></span>` : ''}<span class="num">${+d.slice(8)}</span>${evs.length ? `<span class="evs">${evs.slice(0, max - 1).map(p => evSvg(p.ev.icon)).join('')}</span>` : ''}${won ? CROWN : ''}<span class="mid${n > 1 ? ' two' : ''}${n > 2 ? ' three' : ''}">${f && !noEmo ? f.emos.map(e => emoFace(e)).join('') : ''}</span>${noGoal ? '' : goalDots(marks)}</button>`;
   }
   return `<div class="grid head">${DOW.map((n, i) => `<span class="d${i}">${n}</span>`).join('')}</div><div class="grid body">${cells}</div>`;
 }
@@ -352,11 +352,11 @@ const V = {
       ['감정 고르기', '네 가지 색으로 나뉜 감정이 한 화면에 모두 보여요. 느낀 감정을 여러 개 눌러도 되고, 아무 느낌이 없을 때는 가운데 회색 얼굴을 누르세요.'],
       ['목표 정하기', '날짜를 열고 <b>목표 추가</b>를 누르세요. 처음에는 그날만으로 되어 있고, 특정 요일, 요일 상관없이 몇 번, 이 주 내내로 바꿀 수 있어요. 매주 계속하게 할 수도 있어요. 목표 옆의 연필을 누르면 바꾸거나 지울 수 있어요.'],
       ['목표 반복하기', '<b>더보기 → 목표 반복 관리</b>에서 매월 정한 날짜, 말일, 주중, 주말, 2주·4주마다, 몇 달마다처럼 되풀이할 목표를 정해 두세요. 규칙을 바꾸거나 멈춰도 지난 기록은 남아요.'],
-      ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 끝 얼굴은 마지막에 느낀 감정이에요. 둘이 같으면 하나만 보여요. 같은 횟수로 느낀 감정이 여럿이면 세 개까지 보여요(좁은 화면은 두 개). 칸의 색은 가장 많이 느낀 감정의 색이고, 다른 감정의 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
+      ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 끝 얼굴은 마지막에 입력한 감정이에요. 둘이 같으면 하나만 보여요. 같은 횟수로 느낀 감정이 여럿이면 세 개까지 보여요(좁은 화면은 두 개). 칸의 색은 가장 많이 느낀 감정의 색이고, 다른 감정의 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
       ['기상·취침 시간', '날짜를 열고 숫자만 적으면 돼요. 취침에는 그날 밤에 잠든 시각을 적어요. 통계에서 평균과 수면 시간을 볼 수 있어요. 필요 없으면 <b>더보기 → 기능</b>에서 숨기세요.'],
       ['칸 접기', '하루 기록에서 <b>오늘 할 일</b>, <b>기상 · 취침</b> 같은 이름을 누르면 한 줄 요약으로 접혀요. 다시 누르면 펴지고, 접은 상태는 이 기기에 기억돼요.'],
-      ['이벤트', '날짜를 열고 할 일 칸 아래의 <b>이벤트 + 추가</b>를 누르세요. 생일과 기념일은 해마다 나오게 할 수 있고, 여행처럼 여러 날이면 <b>끝나는 날</b>도 정하세요. 달력에서 아래쪽 파란 줄로 이어져요. 달력에서는 날짜 칸 오른쪽 위에 작은 그림으로 보여요.'],
-      ['월경 · 배란 주기', '<b>더보기 → 기능</b>에서 켜면 할 일 칸 아래에 얇은 줄이 생겨요. 시작한 날에 <b>이날 시작</b>, 끝난 날에 <b>이날 끝</b>을 누르세요. 달력의 붉은 줄은 월경, 붉은 점선은 예상 월경, 연한 회색 줄은 배란기예요. 주기는 기록으로 자동 계산하거나 직접 정할 수 있어요. 어림한 값이라 피임이나 진단에는 쓰지 마세요.'],
+      ['이벤트', '날짜를 열고 할 일 칸 아래의 <b>이벤트 + 추가</b>를 누르세요. 생일과 기념일은 해마다 나오게 할 수 있고, 여행처럼 여러 날이면 <b>끝나는 날</b>도 정하세요. 달력에서 날짜 숫자 위에 노란 형광펜 줄로 이어져요. 달력에서는 날짜 칸 오른쪽 위에 작은 그림으로 보여요.'],
+      ['월경 · 배란 주기', '<b>더보기 → 기능</b>에서 켜면 할 일 칸 아래에 얇은 줄이 생겨요. 시작한 날에 <b>이날 시작</b>, 끝난 날에 <b>이날 끝</b>을 누르세요. 달력의 붉은 줄은 월경, 붉은 점선은 예상 월경, 연한 회색 줄은 배란기, 그 위의 진한 회색 점은 배란 예상일이에요. 배란 예상일은 다음 월경 예정일 14일 전, 배란기는 그 5일 전부터 3일 뒤까지로 계산해요. 주기는 기록으로 자동 계산하거나 직접 정할 수 있어요. 어림한 값이라 피임이나 진단에는 쓰지 마세요.'],
       ['이동하기', '화면을 옆으로 밀거나 &lt; &gt; 를 누르면 이전·다음으로 넘어가요. 키보드 ← → 도 돼요.'],
       ['다른 해의 오늘', '날짜 화면 맨 아래에서 다른 해 같은 날의 기록을 볼 수 있어요.'],
       ['통계 보기', '감정 이름을 누르면 그때 자주 적은 낱말과 기록이 나와요. 낱말을 누르면 그 낱말이 든 기록만 보여요.'],

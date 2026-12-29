@@ -62,13 +62,14 @@ function cycleInfo() {
 // 예정일에서 지난 날 수. 음수면 아직 남은 날, 기록이 없으면 null
 const periodLate = () => { const p = periodList().at(-1); return p ? daysBetween(addDays(p.start, cycleInfo().cycle), today()) : null; };
 const LATE_MAX = 45, AHEAD = 6;
-// 달력에 그을 줄: 기록한 월경, 앞으로의 예상 월경 6번, 배란기(다음 월경 14일 전을 배란일로 보고 5일 전 ~ 1일 뒤)
+// 달력에 그을 줄: 기록한 월경, 앞으로의 예상 월경 6번, 배란기.
+// 배란 예상일(day)은 다음 월경 14일 전(28일 주기면 시작일 14일 뒤와 같은 날), 배란기는 그 5일 전 ~ 3일 뒤입니다(국민건강보험공단 안내 기준).
 const periodSpans = () => Store.memo('periodSpans_' + today(), () => {
   const l = periodList(), { cycle, days } = cycleInfo(), out = [];
   if (!l.length) return out;
   const fertile = (after, next) => {
-    const day = addDays(next, -14), start = maxDate(addDays(day, -5), addDays(after, 1)), end = addDays(day, 1);
-    if (start <= end) out.push({ k: 'fertile', start, end });
+    const day = addDays(next, -14), start = maxDate(addDays(day, -5), addDays(after, 1)), end = addDays(day, 3);
+    if (start <= end) out.push({ k: 'fertile', start, end, day });
   };
   l.forEach((p, i) => {
     const next = l[i + 1];
@@ -97,7 +98,7 @@ function periodText(date) {
   if (late === null) return '시작한 날에 표시해 주세요';
   if (s?.k === 'period' && !s.soon) return `월경 ${daysBetween(s.start, date) + 1}일째`;
   if (date === today() && late > 0) return late > LATE_MAX ? '새로 시작한 날에 표시해 주세요' : `예정일이 ${late}일 지났어요`;
-  if (s) return s.k === 'period' ? `월경 예상 ${daysBetween(s.start, date) + 1}일째` : '배란기 (예상)';
+  if (s) return s.k === 'period' ? `월경 예상 ${daysBetween(s.start, date) + 1}일째` : date === s.day ? '배란 예상일' : date < s.day ? `배란기 · 배란 예상일까지 ${daysBetween(date, s.day)}일` : '배란기 (예상)';
   const next = periodSpans().find(x => x.soon && x.start > date);
   return next && date >= today() ? `월경 예정일까지 ${daysBetween(date, next.start)}일` : '월경 · 배란 주기';
 }
