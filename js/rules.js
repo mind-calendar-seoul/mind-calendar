@@ -107,6 +107,11 @@ const isHidden = k => !!Store.items.get('set_hide_' + k)?.data.done;
 const sleepHidden = () => isHidden('sleep');
 // 지금 누른 기상·취침이 들어갈 날짜. 낮 12시 전의 취침은 전날 밤에 잠든 것으로 봅니다.
 const sleepDate = (k, day, time) => k === 'bed' && time < '12:00' ? addDays(day, -1) : day;
+// 지금 누른 감정이 들어갈 날짜. 자정을 넘겼어도 전날에 기상만 있고 취침이 없으면 아직 잠들기 전이라 전날로 봅니다.
+function moodDate() {
+  const d = today(), y = addDays(d, -1);
+  return nowTime() < NIGHT && !sleepHidden() && sleepAt('wake', y) && !sleepAt('bed', y) && !sleepAt('wake', d) ? y : d;
+}
 // 숫자만 적어도 시각으로 읽습니다: 7 → 07:00, 630 → 06:30, 2330 → 23:30
 function readTime(s) {
   const n = s.replace(/\D/g, '');

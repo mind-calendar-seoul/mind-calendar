@@ -232,7 +232,7 @@ function morePage() {
 // marks: [그림 위 번호의 가로 %, 세로 %, 설명]. 화면이 바뀌면 그림을 다시 캡처합니다(크기 750x1120).
 const GUIDE = [
   { t: '달력에서 한 달의 마음 보기', marks: [[35, 57, '<b>날짜</b>를 누르면 그날의 기록과 목표가 열려요.'], [96, 51, '왼쪽 얼굴은 <b>많이 느낀 감정</b>, 오른쪽 끝은 <b>마지막 감정</b>이에요.'], [12, 78.4, '아래 그림은 <b>목표</b>예요. 그날 모두 달성하면 왕관이 붙어요.']] },
-  { t: '행동과 감정 기록하기', marks: [[58, 14, '아래 가운데 <b>+</b>에서 <b>기분</b>을 누르면 시간은 자동으로 들어가요.'], [94, 26, '한 일을 <b>눌러서</b> 골라요. 글은 쓰고 싶을 때만 적어요.'], [50, 85, '느낀 <b>감정</b>을 골라요. 여러 개도 괜찮아요.']] },
+  { t: '행동과 감정 기록하기', marks: [[58, 14, '날짜를 열고 <b>기록 추가</b>를 누르면 시간은 자동으로 들어가요.'], [94, 26, '한 일을 <b>눌러서</b> 골라요. 글은 쓰고 싶을 때만 적어요.'], [50, 85, '느낀 <b>감정</b>을 골라요. 여러 개도 괜찮아요.']], tail: '급할 때는 화면 아래 <b>+</b>에서 감정만 눌러도 저장돼요.' },
   { t: '목표 정하기', marks: [[95, 18, '날짜를 열고 <b>목표 추가</b>를 누른 뒤 목표를 골라요.'], [35, 70, '오늘만, 요일마다, 몇 번, 이 주 내내 중에서 골라요.'], [59, 85, '계속할 목표는 <b>매주</b>, 매월 등으로 반복해요.']] },
   { t: '통계로 돌아보기', marks: [[86, 22, '감정이 어떻게 흘러갔는지 색으로 보여요.'], [40, 84, '<b>감정</b>을 누르면 그때 있었던 일을 볼 수 있어요.']], tail: '아래로 내리면 목표 달성 횟수와 수면 시간도 있어요.' },
   { t: '내게 맞게 바꾸기', marks: [[78, 43, '감정과 목표의 이름, 그림을 바꿔요.'], [78, 68, '반복하는 목표를 한곳에서 관리해요.'], [78, 80, '이벤트, 월경 주기 같은 <b>기능</b>을 켜고 꺼요.']], tail: '이 사용법은 <b>사용 도움말</b>에서 다시 볼 수 있어요.' },
@@ -290,7 +290,7 @@ const V = {
   // 가운데 + 를 누르면 뜨는 작은 창
   quick: {
     title: o => labelDate(o.date),
-    body: () => `<div class="q3">${[['wake', goalSvg('sun'), '기상 시간'], ['bed', goalSvg('moon'), '취침 시간'], ['mood', icon('smile'), '기분']].map(([k, svg, n]) => `<button data-act="quickGo" data-v="${k}"><i>${svg}</i><span>${n}</span></button>`).join('')}</div>`,
+    body: () => `${sleepHidden() ? '' : `<div class="q2">${[['wake', 'sun', '기상'], ['bed', 'moon', '취침']].map(([k, i, n]) => `<button data-act="quickGo" data-v="${k}" aria-label="${n} 시간을 지금으로 저장">${goalSvg(i)}${n}</button>`).join('')}</div>`}${emoBoard({ emos: [], act: 'quickMood' })}`,
   },
   // 다른 날을 보고 있을 때만 뜨는 창. 오늘은 누르는 즉시 지금 시각으로 저장합니다.
   sleepOne: {
@@ -378,7 +378,7 @@ const V = {
       ['목표 반복하기', '<b>더보기 → 목표 반복 관리</b>에서 매월 정한 날짜, 말일, 주중, 주말, 2주·4주마다, 몇 달마다처럼 되풀이할 목표를 정해 두세요. 규칙을 바꾸거나 멈춰도 지난 기록은 남아요.'],
       ['달력 읽는 법', '왼쪽 얼굴은 그날 가장 많이 느낀 감정, 오른쪽 끝 얼굴은 시간상 가장 마지막 감정이에요. 둘이 같으면 하나만 보여요. 같은 횟수로 느낀 감정이 여럿이면 세 개까지 보여요(좁은 화면은 두 개). 칸의 색은 가장 많이 느낀 감정의 색이고, 다른 감정의 색이 구슬처럼 섞여요. 아래의 작은 그림은 그날의 목표이고, 달성하면 색이 칠해져요. 그날 목표를 모두 달성하면 오른쪽 위에 왕관이 붙어요.'],
       ['기상·취침 시간', '일어났을 때와 잠들기 전에 <b>+</b>에서 누르면 지금 시각이 저장돼요. 자정을 넘겨 누른 취침은 전날에 들어가요. 고칠 때는 날짜를 열고 0630, 2330처럼 숫자만 적어요. 통계에서 평균과 수면 시간을 볼 수 있어요. 필요 없으면 <b>더보기 → 기능</b>에서 숨기세요.'],
-      ['+ 버튼', '화면 아래 가운데의 <b>+</b>를 누르면 <b>기상 시간</b>, <b>취침 시간</b>, <b>기분</b>을 바로 적을 수 있어요. 기상과 취침은 누르는 즉시 지금 시각으로 저장돼요. 기상·취침을 숨겨 두었으면 기분 기록이 바로 열려요.'],
+      ['+ 버튼', '화면 아래 가운데의 <b>+</b>는 빠르게 적을 때 써요. <b>기상</b>, <b>취침</b>이나 <b>감정</b>을 누르면 지금 시각으로 바로 저장돼요. 잘못 눌렀으면 아래에 뜨는 <b>취소</b>를 누르세요. 한 일과 자세한 이야기는 날짜를 열어 그 기록에 더해요. 자정이 지났어도 아직 취침을 누르지 않았으면 감정은 전날의 마지막 기록이 돼요.'],
       ['칸 접기', '하루 기록에서 <b>오늘 할 일</b>, <b>기상 · 취침</b> 같은 이름을 누르면 한 줄 요약으로 접혀요. 다시 누르면 펴지고, 접은 상태는 이 기기에 기억돼요.'],
       ['이벤트', '날짜를 열고 할 일 칸 아래의 <b>이벤트 + 추가</b>를 누르세요. 생일과 기념일은 해마다 나오게 할 수 있고, 여행처럼 여러 날이면 <b>끝나는 날</b>도 정하세요. 달력에서 날짜 숫자 위에 노란 형광펜 줄로 이어져요. 달력에서는 날짜 칸 오른쪽 위에 작은 그림으로 보여요.'],
       ['월경 · 배란 주기', '<b>더보기 → 기능</b>에서 켜면 할 일 칸 아래에 얇은 줄이 생겨요. 시작한 날에 <b>이날 시작</b>, 끝난 날에 <b>이날 끝</b>을 누르세요. 달력의 붉은 줄은 월경, 붉은 점선은 예상 월경, 연한 회색 줄은 배란기, 그 위의 진한 회색 점은 배란 예상일이에요. 배란 예상일은 다음 월경 예정일 14일 전, 배란기는 그 5일 전부터 3일 뒤까지로 계산해요. 주기는 기록으로 자동 계산하거나 직접 정할 수 있어요. 어림한 값이라 피임이나 진단에는 쓰지 마세요.'],
@@ -400,7 +400,7 @@ const countPicker = o => `<div class="days">${[1, 2, 3, 4, 5, 6, 7].map(n => `<b
 // 감정 고르는 판: 가운데 다이아몬드(무감정)를 네 영역이 감쌉니다.
 // 가운데에 가까운 줄부터 1개, 2개, 3개, 3개…씩 두어 안쪽 모서리를 다이아몬드 자리로 비웁니다.
 function emoBoard(o) {
-  const btn = e => `<button data-act="emoPick" data-id="${e.id}" aria-pressed="${o.emos.includes(e.id)}">${emoFace(e)}<span>${esc(e.name)}</span></button>`;
+  const btn = e => `<button data-act="${o.act || 'emoPick'}" data-id="${e.id}" ${o.act ? '' : `aria-pressed="${o.emos.includes(e.id)}"`}>${emoFace(e)}<span>${esc(e.name)}</span></button>`;
   const name = z => `<h4 style="color:${ZONES[z].ink}">${ZONES[z].name}</h4>`;
   const zone = z => {
     const list = emotions(z).map(btn), top = z === 'red' || z === 'yellow', caps = [];
@@ -446,7 +446,13 @@ async function tryClose() {
 }
 function ask(title, text, buttons) { return new Promise(done => open('confirm', { title, text, buttons, done })); }
 let toastT;
-function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
+// undo를 주면 옆에 취소 버튼이 붙습니다.
+let undoFn = null;
+function toast(t, undo) {
+  const el = $('#toast'); el.innerHTML = esc(t) + (undo ? '<button data-act="undo">취소</button>' : ''); undoFn = undo || null;
+  el.classList.toggle('act', !!undo); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(hideToast, undo ? 5000 : 3200);
+}
+function hideToast() { undoFn = null; $('#toast').classList.remove('on', 'act'); }
 
 /* ---------- 그리기 ---------- */
 function refresh() {
@@ -639,19 +645,25 @@ const A = {
     await Store.put('plan', 'set_period', { pset: { cycle, days, auto: o.auto }, c: 0 }); close(o);
   },
   async featShow(b) { const k = b.dataset.v, on = featOn(k); await (k === 'period' ? Store.put('check', 'set_show_period', { done: !on }) : Store.put('check', 'set_hide_' + k, { done: on })); refresh(); $(`[data-act=featShow][data-v="${k}"]`, top_()?.el)?.focus({ preventScroll: true }); },
-  quick(b) {
-    const date = b.dataset.date || today();
-    if (sleepHidden()) return A.newEntry({ dataset: { date } });
-    $('#toast').classList.remove('on'); open('quick', { date });
+  quick(b) { hideToast(); open('quick', { date: b.dataset.date || moodDate() }); },
+  async undo() { const f = undoFn; hideToast(); if (f) { await f(); refresh(); toast('취소했어요.'); } },
+  // 감정을 누르면 지금 시각으로 바로 저장합니다. 다른 날을 보고 있으면 시간을 고를 수 있게 기록 창을 엽니다.
+  async quickMood(b) {
+    const { date } = top_(), e = emo(b.dataset.id), time = nowTime();
+    close();
+    if (date !== today() && date !== moodDate()) { A.newEntry({ dataset: { date } }); top_().emos = [e.id]; return touch(top_()); }
+    const id = uid('en'), x = { date, time, text: '', emos: [e.id], acts: [], c: Date.now() };
+    if (time < NIGHT) x.nx = isNext(x);
+    await Store.put('entry', id, x); refresh();
+    toast(`${labelDate(date)} ${entryTime(x)} ${e.name}`, () => Store.remove(id));
   },
   async quickGo(b) {
     const { date } = top_(), k = b.dataset.v;
     close();
-    if (k === 'mood') return A.newEntry({ dataset: { date } });
     const t = nowTime(), d = sleepDate(k, today(), t), old = sleepAt(k, d), name = SLEEP[k][1];
-    if (date !== today() && date !== d) return open('sleepOne', { k, date, t: sleepAt(k, date) });
+    if (date !== today() && date !== moodDate() && date !== d) return open('sleepOne', { k, date, t: sleepAt(k, date) });
     if (old && old !== t && !await ask(`${name} 시간을 바꿀까요?`, `${labelDate(d)} ${name}: ${clockText(old)} → ${clockText(t)}`, [{ t: '그대로 두기', v: false, cls: 'sub' }, { t: '바꾸기', v: true }])) return;
-    await setSleep(k, d, t); refresh(); toast(`${labelDate(d)} ${name} ${clockText(t)}`);
+    await setSleep(k, d, t); refresh(); toast(`${labelDate(d)} ${name} ${clockText(t)}`, () => setSleep(k, d, old));
   },
   async sleepSave() {
     const o = top_();

@@ -280,7 +280,10 @@ input[type=date] { min-height: 46px; }
 .entry > time, .old > time { flex: none; width: 64px; white-space: normal; word-break: keep-all; line-height: 1.4; } .dawn .lab { margin-top: 10px; } .dawn .chips { flex-direction: row; flex-wrap: wrap; }
 /* 마지막 줄 가운데 칸은 + 에 가리지 않게 아래를 비웁니다. */
 .grid.body > .cell:nth-last-child(4) { padding-bottom: 33px; }
-.quick { align-items: flex-end !important; background: rgba(25, 30, 40, .3); } .quick .panel { width: auto; margin-bottom: calc(92px + var(--safe-b)); border-radius: 22px !important; box-shadow: 0 8px 28px rgba(20, 40, 60, .25); }
-.quick .top { display: block; min-height: 0; padding: 14px 20px 0; } .quick .top h1 { font-size: 14px; } .quick .top > :not(h1) { display: none; } .quick .ovb { padding: 10px 14px 16px; }
-.q3 { display: flex; gap: 6px; } .q3 button { width: 84px; text-align: center; font-size: 13px; padding: 6px 0; border-radius: 14px; } .q3 i { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 6px; border-radius: 50%; background: var(--ac-soft); color: var(--ac-deep); } .q3 svg { width: 28px; height: 28px; }
+/* + 창: 기상, 취침과 모든 감정이 한 화면에 들어오게 화면 높이에 맞춰 줄입니다. */
+.quick .top { min-height: 44px; } .quick .ovb { padding-bottom: calc(12px + var(--safe-b)); }
+.quick .panel { max-height: calc(98% - var(--safe-t)); }
+.quick .board { --rh: clamp(47px, calc((100vh - 204px - var(--safe-t) - var(--safe-b)) / 8), 64px); } .quick .zone .face { width: calc(var(--rh) - 23px); height: calc(var(--rh) - 23px); } .quick .zone button { padding: 1px 0; gap: 1px; } .quick .gem .n3 .face, .quick .gem .n4 .face { width: calc(var(--rh) - 30px); height: calc(var(--rh) - 30px); }
+.q2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 -10px 8px; } .q2 button { display: flex; align-items: center; justify-content: center; gap: 7px; height: 44px; border-radius: 12px; background: var(--ac-soft); color: var(--ac-deep); font-weight: 700; }
+#toast.act { pointer-events: auto; padding-block: 0; display: flex; align-items: center; } #toast button { color: var(--ac); font-weight: 700; padding: 11px 4px 11px 14px; }
 .soon { text-align: center; padding: 44px 20px; color: var(--sub); } .soon .ic { width: 44px; height: 44px; stroke-width: 1.4; color: var(--ac-deep); display: block; margin: 0 auto 12px; } .soon b { color: var(--ink); font-size: 16px; } .soon p { margin-top: 6px; font-size: 14px; }
