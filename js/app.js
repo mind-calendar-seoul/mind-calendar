@@ -110,8 +110,8 @@ function todoSum(d, todos) {
   return [todos.length ? `목표 ${todos.filter(t => t.done).length}/${todos.length}` : '목표 없음', ...eventsOn(d).map(p => esc(eventText(p, d))), ...(s ? [periodText(d)] : [])].join(' · ');
 }
 function entrySum(es) {
-  const st = [...emotionStats(es)].sort((a, b) => a.first - b.first);
-  return es.length ? `${es.length}개 ${st.slice(0, 5).map(s => emoFace(s.emo, 20)).join('')}${st.length > 5 ? ` +${st.length - 5}` : ''}` : '기록 없음';
+  const st = [...new Set(es.flatMap(e => e.emos))].map(emo).filter(Boolean);
+  return es.length ? `${es.length}개 ${st.slice(0, 5).map(e => emoFace(e, 20)).join('')}${st.length > 5 ? ` +${st.length - 5}` : ''}` : '기록 없음';
 }
 // 할 일 칸 아래의 얇은 줄: 이벤트, 월경 주기 (기능에서 켠 것만)
 function slimRows(d) {

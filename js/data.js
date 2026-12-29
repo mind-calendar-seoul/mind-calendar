@@ -229,7 +229,9 @@ function groupBy(kind, key) {
     return m;
   });
 }
-const entriesOf = date => groupBy('entry', 'date').get(date) || [];
+// 하루의 기록은 기록 시간 순서로, 같은 시각이면 먼저 적은 것부터 보여 줍니다.
+const byTime = (a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : a.c - b.c || (a.id < b.id ? -1 : 1);
+const entriesOf = date => Store.memo('entries_' + date, () => [...(groupBy('entry', 'date').get(date) || [])].sort(byTime));
 // 한 주의 목표(그 주에만 정한 것 + 반복 목표)를 목표 리스트의 순서대로 보여 줍니다.
 const plansOf = date => { const w = weekStart(date); return Store.memo('plans_' + w, () => [...(groupBy('plan', 'week').get(w) || []), ...rulesInWeek(w)].sort((a, b) => (goal(a.goal).o || 0) - (goal(b.goal).o || 0))); };
 const checkId = (planId, date) => `ck_${planId}_${date}`;
@@ -266,12 +268,12 @@ function rangeOf(kind, date) {
   const s = date.slice(0, 8) + '01';
   return [s, addDays(addMonths(s, 1), -1)];
 }
-const entriesIn = (from, to) => [...groupBy('entry', 'date')].filter(([d]) => d >= from && d <= to).sort((a, b) => a[0] < b[0] ? -1 : 1).flatMap(x => x[1]);
+const entriesIn = (from, to) => [...groupBy('entry', 'date')].filter(([d]) => d >= from && d <= to).sort((a, b) => a[0] < b[0] ? -1 : 1).flatMap(x => entriesOf(x[0]));
 
 // 많이 고른 순서. 횟수가 같으면 마지막에 느낀 감정이 앞에 옵니다(달력, 요약, 통계가 모두 이 순서를 씁니다).
 // 순서 = 날짜, 그다음 먼저 적은 기록부터, 한 기록 안에서는 고른 순서. 기록을 고쳐도 이 순서로 다시 셉니다.
 function emotionStats(list) {
-  const m = new Map();   // 같은 날 안에서는 입력한 순서(하루 기록 목록과 같은 순서). 기록 시간은 보지 않습니다.
+  const m = new Map();   // 같은 날 안에서는 입력한 순서. 하루 기록 목록(시간순)과 달리 기록 시간은 보지 않습니다.
   let i = 0;
   for (const e of [...list].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.c - b.c || (a.id < b.id ? -1 : 1))) for (const id of e.emos) if (emo(id)) { const s = m.get(id); i++; m.set(id, { n: (s?.n || 0) + 1, first: s?.first || i, last: i }); }
   return [...m].map(([id, x]) => ({ emo: emo(id), ...x })).sort((a, b) => b.n - a.n || b.last - a.last);
