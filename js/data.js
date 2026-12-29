@@ -8,10 +8,9 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const toDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const today = () => ymd(new Date());
-// 기록 시간은 시 단위로만 남깁니다('17:00').
-const toHour = t => t.slice(0, 2) + ':00';
-const nowTime = () => pad(new Date().getHours()) + ':00';
-const hourText = t => { const h = +t.slice(0, 2); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시`; };
+// 기록 시간은 분까지 남깁니다('17:05'). 정각은 '오후 5시', 나머지는 '오후 5:05'로 보입니다.
+const nowTime = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const timeText = t => { const h = +t.slice(0, 2), m = t.slice(3); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}${m === '00' ? '시' : ':' + m}`; };
 const addDays = (s, n) => { const d = toDate(s); d.setDate(d.getDate() + n); return ymd(d); };
 const addMonths = (s, n) => {
   const d = toDate(s), day = d.getDate();
@@ -111,7 +110,7 @@ function cleanItem(r) {
   if (r.kind === 'entry') {
     if (!deleted && !validDate(d.date)) return null;
     data = deleted ? {} : {
-      date: d.date, time: /^\d{2}:\d{2}$/.test(d.time) ? d.time : '00:00', text: str(d.text, 5000),
+      date: d.date, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(d.time) ? d.time : '00:00', text: str(d.text, 5000),
       emos: Array.isArray(d.emos) ? [...new Set(d.emos.filter(x => typeof x === 'string'))].slice(0, 50) : [],
       acts: Array.isArray(d.acts) ? [...new Set(d.acts.filter(x => typeof x === 'string' && /^\w{1,20}$/.test(x)))].slice(0, 30) : [], c: num(d.c),   // acts는 행동 아이콘(ACTS)
     };
@@ -270,7 +269,7 @@ function rangeOf(kind, date) {
 const entriesIn = (from, to) => [...groupBy('entry', 'date')].filter(([d]) => d >= from && d <= to).sort((a, b) => a[0] < b[0] ? -1 : 1).flatMap(x => x[1]);
 
 // 많이 고른 순서. 횟수가 같으면 마지막에 느낀 감정이 앞에 옵니다(달력, 요약, 통계가 모두 이 순서를 씁니다).
-// 느낀 순서 = 날짜와 기록 시간, 같은 시간이면 먼저 적은 기록부터, 한 기록 안에서는 고른 순서. 기록을 고쳐도 이 순서로 다시 셉니다.
+// 순서 = 날짜, 그다음 먼저 적은 기록부터, 한 기록 안에서는 고른 순서. 기록을 고쳐도 이 순서로 다시 셉니다.
 function emotionStats(list) {
   const m = new Map();   // 같은 날 안에서는 입력한 순서(하루 기록 목록과 같은 순서). 기록 시간은 보지 않습니다.
   let i = 0;
