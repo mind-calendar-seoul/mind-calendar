@@ -204,7 +204,7 @@ function trend(from, to, kind) {
 
 /* ---------- 스토어 탭 (준비 중. 이 자리에 무엇을 넣을지는 아직 정하지 않음) ---------- */
 function storePage() {
-  return `<header class="top"><span></span><h1>스토어</h1><span></span></header><div class="pad"><section class="card soon">${icon('store')}<b>준비 중이에요</b><p>테마처럼 앱을 꾸밀 수 있는 것들을 준비하고 있어요.</p></section></div>`;
+  return `<header class="top"><span></span><h1>스토어</h1><span></span></header><div class="pad"><section class="card comingbox">${icon('store')}<b>준비 중이에요</b><p>테마처럼 앱을 꾸밀 수 있는 것들을 준비하고 있어요.</p></section></div>`;
 }
 
 /* ---------- 아래 메뉴: 아이콘 네 개와 가운데 + ---------- */
